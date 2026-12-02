@@ -91,9 +91,9 @@ export function ProfilScreen() {
         username: acc.username,
         namaLengkap: acc.namaLengkap || acc.username,
         role: String(acc.role || 'user'),
-        isOnline: Boolean(live),
-        page: live?.page,
-        lastSeen: live?.lastSeen,
+        isOnline: Boolean(live && live.online !== false),
+        page: live && live.online !== false ? live.page : undefined,
+        lastSeen: live && live.online !== false ? (live.lastSeen ?? undefined) : undefined,
       })
     }
 
