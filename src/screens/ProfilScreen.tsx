@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -29,6 +33,7 @@ export function ProfilScreen() {
     effectiveRole,
     canManage,
     isDev,
+    updateSessionProfile,
     logout,
   } = useApp()
 
@@ -36,6 +41,20 @@ export function ProfilScreen() {
   const [twoFa, setTwoFa] = useState<User2faStatus | null>(null)
   const [onlineUsers, setOnlineUsers] = useState<OnlineUserItem[]>([])
   const [accounts, setAccounts] = useState<RegisteredAccountItem[]>([])
+
+  // Modal Ubah Profil & Ganti Kata Sandi
+  const [editProfileOpen, setEditProfileOpen] = useState(false)
+  const [namaDraft, setNamaDraft] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [savingProfile, setSavingProfile] = useState(false)
+
+  // Modal Kelola 2FA (Setup / Verify / Disable)
+  const [twoFaModalMode, setTwoFaModalMode] = useState<'setup' | 'disable' | null>(null)
+  const [setupSecret, setSetupSecret] = useState('')
+  const [verifyCode, setVerifyCode] = useState('')
+  const [disablePassword, setDisablePassword] = useState('')
+  const [busy2fa, setBusy2fa] = useState(false)
 
   // Form Pengajuan JIT Admin Sementara (untuk baseRole === 'user')
   const [jitMinutes, setJitMinutes] = useState<number>(60)
@@ -166,6 +185,94 @@ export function ProfilScreen() {
     }
   }
 
+  function openEditProfile() {
+    setNamaDraft(session?.namaLengkap || '')
+    setCurrentPassword('')
+    setNewPassword('')
+    setEditProfileOpen(true)
+  }
+
+  async function handleSaveProfile() {
+    const nama = namaDraft.trim()
+    if (!nama) {
+      Alert.alert('Validasi', 'Nama lengkap tidak boleh kosong.')
+      return
+    }
+    if (newPassword && !currentPassword) {
+      Alert.alert('Validasi', 'Masukkan kata sandi saat ini untuk mengganti kata sandi.')
+      return
+    }
+    setSavingProfile(true)
+    try {
+      await sdk.profile.updateProfile({
+        namaLengkap: nama,
+        ...(newPassword ? { currentPassword, newPassword } : {}),
+      })
+      await updateSessionProfile({ namaLengkap: nama })
+      setEditProfileOpen(false)
+      Alert.alert('Berhasil', newPassword ? 'Profil dan kata sandi berhasil diperbarui.' : 'Nama profil berhasil diperbarui.')
+    } catch (err) {
+      Alert.alert('Gagal Menyimpan', err instanceof Error ? err.message : 'Tidak dapat memperbarui profil.')
+    } finally {
+      setSavingProfile(false)
+    }
+  }
+
+  async function handleStartSetup2fa() {
+    setBusy2fa(true)
+    try {
+      const res = await sdk.profile.setup2fa()
+      setSetupSecret(res.secret)
+      setVerifyCode('')
+      setTwoFaModalMode('setup')
+    } catch (err) {
+      Alert.alert('Gagal', err instanceof Error ? err.message : 'Tidak dapat memulai pengaturan 2FA.')
+    } finally {
+      setBusy2fa(false)
+    }
+  }
+
+  async function handleVerify2fa() {
+    if (verifyCode.trim().length < 6) {
+      Alert.alert('Validasi', 'Masukkan kode 6 digit dari aplikasi autentikator.')
+      return
+    }
+    setBusy2fa(true)
+    try {
+      await sdk.profile.verify2fa(verifyCode.trim())
+      await updateSessionProfile({ requires2faSetup: false })
+      setTwoFaModalMode(null)
+      setSetupSecret('')
+      setVerifyCode('')
+      Alert.alert('Berhasil', 'Verifikasi Dua Langkah (2FA) kini aktif.')
+      void loadData()
+    } catch (err) {
+      Alert.alert('Gagal Verifikasi', err instanceof Error ? err.message : 'Kode 2FA tidak valid.')
+    } finally {
+      setBusy2fa(false)
+    }
+  }
+
+  async function handleDisable2fa() {
+    if (!disablePassword) {
+      Alert.alert('Validasi', 'Masukkan kata sandi saat ini untuk menonaktifkan 2FA.')
+      return
+    }
+    setBusy2fa(true)
+    try {
+      await sdk.profile.disable2fa(disablePassword)
+      await secureStorage.clearDeviceToken()
+      setTwoFaModalMode(null)
+      setDisablePassword('')
+      Alert.alert('Berhasil', 'Verifikasi Dua Langkah (2FA) telah dinonaktifkan.')
+      void loadData()
+    } catch (err) {
+      Alert.alert('Gagal', err instanceof Error ? err.message : 'Tidak dapat menonaktifkan 2FA.')
+    } finally {
+      setBusy2fa(false)
+    }
+  }
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.background }}
@@ -173,9 +280,17 @@ export function ProfilScreen() {
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => void loadData()} />}
     >
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-        <Text style={[styles.name, { color: theme.text }]}>
-          {session?.namaLengkap || session?.username || '-'}
-        </Text>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.name, { color: theme.text, flex: 1 }]} numberOfLines={1}>
+            {session?.namaLengkap || session?.username || '-'}
+          </Text>
+          <TouchableOpacity
+            onPress={openEditProfile}
+            style={[styles.smallBtn, { borderColor: theme.borderStrong, backgroundColor: theme.surfaceAlt }]}
+          >
+            <Text style={[styles.smallBtnText, { color: theme.primary }]}>Ubah Profil</Text>
+          </TouchableOpacity>
+        </View>
         <Text style={[styles.muted, { color: theme.textMuted }]}>
           @{session?.username} · Peran Aktif: {effectiveRole.toUpperCase()} · Perusahaan:{' '}
           {activeCompanyId.toUpperCase()}
@@ -225,14 +340,38 @@ export function ProfilScreen() {
                 {twoFa?.trustedDevices.length ?? 0} perangkat
               </Text>
             </View>
-            {(twoFa?.trustedDevices.length ?? 0) > 0 && (
-              <TouchableOpacity
-                onPress={() => void handleRevokeAllDevices()}
-                style={[styles.outlineBtn, { borderColor: theme.border }]}
-              >
-                <Text style={[styles.outlineText, { color: theme.text }]}>Cabut Semua Perangkat Terpercaya</Text>
-              </TouchableOpacity>
-            )}
+            <View style={styles.btnRow}>
+              {twoFa?.enabled ? (
+                <TouchableOpacity
+                  disabled={busy2fa}
+                  onPress={() => {
+                    setDisablePassword('')
+                    setTwoFaModalMode('disable')
+                  }}
+                  style={[styles.outlineBtn, { flex: 1, borderColor: theme.danger }]}
+                >
+                  <Text style={[styles.outlineText, { color: theme.danger }]}>Nonaktifkan 2FA</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  disabled={busy2fa}
+                  onPress={() => void handleStartSetup2fa()}
+                  style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.primary, opacity: busy2fa ? 0.7 : 1 }]}
+                >
+                  <Text style={{ color: theme.primaryText, fontWeight: '700', fontSize: 12.5 }}>
+                    {busy2fa ? 'Menyiapkan...' : 'Aktifkan 2FA'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              {(twoFa?.trustedDevices.length ?? 0) > 0 && (
+                <TouchableOpacity
+                  onPress={() => void handleRevokeAllDevices()}
+                  style={[styles.outlineBtn, { flex: 1, borderColor: theme.border }]}
+                >
+                  <Text style={[styles.outlineText, { color: theme.text }]}>Cabut Perangkat</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </>
         )}
       </View>
@@ -344,6 +483,137 @@ export function ProfilScreen() {
       >
         <Text style={{ color: theme.danger, fontWeight: '700', fontSize: 14 }}>Keluar</Text>
       </TouchableOpacity>
+
+      <Modal
+        visible={editProfileOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditProfileOpen(false)}
+      >
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Pressable style={styles.backdrop} onPress={() => setEditProfileOpen(false)}>
+            <Pressable
+              onPress={() => {}}
+              style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}
+            >
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Ubah Profil &amp; Kata Sandi</Text>
+              <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Nama Lengkap</Text>
+              <TextInput
+                value={namaDraft}
+                onChangeText={setNamaDraft}
+                placeholder="Nama lengkap Anda"
+                placeholderTextColor={theme.textMuted}
+                style={[styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }]}
+              />
+              <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
+                Kata Sandi Saat Ini (isi jika ingin ganti kata sandi)
+              </Text>
+              <TextInput
+                value={currentPassword}
+                onChangeText={setCurrentPassword}
+                secureTextEntry
+                placeholder="Kata sandi saat ini"
+                placeholderTextColor={theme.textMuted}
+                style={[styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }]}
+              />
+              <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Kata Sandi Baru (opsional)</Text>
+              <TextInput
+                value={newPassword}
+                onChangeText={setNewPassword}
+                secureTextEntry
+                placeholder="Kata sandi baru"
+                placeholderTextColor={theme.textMuted}
+                style={[styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }]}
+              />
+              <TouchableOpacity
+                disabled={savingProfile}
+                onPress={() => void handleSaveProfile()}
+                style={[styles.primaryBtn, { backgroundColor: theme.primary, opacity: savingProfile ? 0.7 : 1 }]}
+              >
+                <Text style={{ color: theme.primaryText, fontWeight: '700', fontSize: 13 }}>
+                  {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan'}
+                </Text>
+              </TouchableOpacity>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal
+        visible={twoFaModalMode !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setTwoFaModalMode(null)}
+      >
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Pressable style={styles.backdrop} onPress={() => setTwoFaModalMode(null)}>
+            <Pressable
+              onPress={() => {}}
+              style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}
+            >
+              {twoFaModalMode === 'setup' ? (
+                <>
+                  <Text style={[styles.sectionTitle, { color: theme.text }]}>Aktifkan Verifikasi 2FA</Text>
+                  <Text style={[styles.muted, { color: theme.textMuted }]}>
+                    Masukkan kunci rahasia berikut ke aplikasi autentikator (Google Authenticator / Authy), lalu masukkan kode 6 digit yang muncul:
+                  </Text>
+                  <View style={[styles.secretBox, { backgroundColor: theme.background, borderColor: theme.borderStrong }]}>
+                    <Text selectable style={[styles.secretText, { color: theme.primary }]}>
+                      {setupSecret}
+                    </Text>
+                  </View>
+                  <TextInput
+                    value={verifyCode}
+                    onChangeText={setVerifyCode}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    placeholder="000000"
+                    placeholderTextColor={theme.textMuted}
+                    style={[
+                      styles.input,
+                      styles.otpInput,
+                      { color: theme.text, backgroundColor: theme.background, borderColor: theme.border },
+                    ]}
+                  />
+                  <TouchableOpacity
+                    disabled={busy2fa}
+                    onPress={() => void handleVerify2fa()}
+                    style={[styles.primaryBtn, { backgroundColor: theme.primary, opacity: busy2fa ? 0.7 : 1 }]}
+                  >
+                    <Text style={{ color: theme.primaryText, fontWeight: '700', fontSize: 13 }}>
+                      {busy2fa ? 'Memverifikasi...' : 'Verifikasi & Aktifkan'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <>
+                  <Text style={[styles.sectionTitle, { color: theme.text }]}>Nonaktifkan 2FA</Text>
+                  <Text style={[styles.muted, { color: theme.textMuted }]}>
+                    Masukkan kata sandi akun Anda untuk konfirmasi menonaktifkan 2FA.
+                  </Text>
+                  <TextInput
+                    value={disablePassword}
+                    onChangeText={setDisablePassword}
+                    secureTextEntry
+                    placeholder="Kata sandi saat ini"
+                    placeholderTextColor={theme.textMuted}
+                    style={[styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }]}
+                  />
+                  <TouchableOpacity
+                    disabled={busy2fa}
+                    onPress={() => void handleDisable2fa()}
+                    style={[styles.outlineBtn, { borderColor: theme.danger, opacity: busy2fa ? 0.7 : 1 }]}
+                  >
+                    <Text style={[styles.outlineText, { color: theme.danger }]}>
+                      {busy2fa ? 'Memproses...' : 'Konfirmasi Nonaktifkan 2FA'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
     </ScrollView>
   )
 }
@@ -376,4 +646,13 @@ const styles = StyleSheet.create({
   outlineBtn: { borderWidth: 1, borderRadius: 9, paddingVertical: 9, alignItems: 'center', marginTop: 4 },
   outlineText: { fontSize: 12.5, fontWeight: '600' },
   logoutBtn: { borderWidth: 1, borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
+  smallBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
+  smallBtnText: { fontSize: 11.5, fontWeight: '600' },
+  btnRow: { flexDirection: 'row', gap: 8, marginTop: 4, alignItems: 'center' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: 18, borderTopRightRadius: 18, borderTopWidth: 1, padding: 18, gap: 10 },
+  fieldLabel: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  secretBox: { borderWidth: 1, borderRadius: 10, padding: 12, alignItems: 'center' },
+  secretText: { fontSize: 15, fontWeight: '700', letterSpacing: 1.5 },
+  otpInput: { textAlign: 'center', fontSize: 20, letterSpacing: 6, fontWeight: '700' },
 })

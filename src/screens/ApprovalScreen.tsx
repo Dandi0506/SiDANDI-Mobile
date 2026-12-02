@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext.tsx'
 import { CardListSkeleton } from '../components/Skeleton.tsx'
 import { SortBar, type SortOption } from '../components/SortBar.tsx'
 import type { ArchiveDocumentItem, ElevationItem, KsoLoanItem } from '../index.ts'
-import { formatMinutesId } from '../config/env.ts'
+import { formatMinutesId, JIT_PRESET_MINUTES } from '../config/env.ts'
 import { formatDateTimeShort } from '../utils/fileActions.ts'
 
 type SubTab = 'arsip' | 'jit' | 'kso'
@@ -92,6 +92,7 @@ export function ApprovalScreen() {
   const [archiveReqs, setArchiveReqs] = useState<FlattenedArchiveReq[]>([])
   const [myDocs, setMyDocs] = useState<ArchiveDocumentItem[]>([])
   const [elevations, setElevations] = useState<ElevationItem[]>([])
+  const [jitOverrides, setJitOverrides] = useState<Record<string, number>>({})
   const [ksoLoans, setKsoLoans] = useState<KsoLoanItem[]>([])
 
   useEffect(() => {
@@ -179,10 +180,11 @@ export function ApprovalScreen() {
   async function handleJitAction(item: ElevationItem, action: 'approve' | 'reject' | 'revoke') {
     setBusyId(item.id)
     try {
+      const approvedMinutes = jitOverrides[item.id] ?? item.requestedMinutes
       await sdk.approval.resolveElevation({
         id: item.id,
         action,
-        approvedMinutes: action === 'approve' ? item.requestedMinutes : undefined,
+        approvedMinutes: action === 'approve' ? approvedMinutes : undefined,
       })
       await loadData()
     } catch (err) {
@@ -463,24 +465,57 @@ export function ApprovalScreen() {
                 </View>
                 <Text style={[styles.muted, { color: theme.textMuted }]}>{e.reason}</Text>
                 {e.status === 'pending' ? (
-                  <View style={styles.btnRow}>
-                    <TouchableOpacity
-                      disabled={busyId === e.id}
-                      onPress={() => void handleJitAction(e, 'approve')}
-                      style={[styles.okBtn, { backgroundColor: theme.success }]}
-                    >
-                      <Text style={[styles.okBtnText, { color: theme.primaryText }]}>
-                        Setujui ({formatMinutesId(e.requestedMinutes)})
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      disabled={busyId === e.id}
-                      onPress={() => void handleJitAction(e, 'reject')}
-                      style={[styles.outlineBtn, { borderColor: theme.border }]}
-                    >
-                      <Text style={[styles.outlineText, { color: theme.text }]}>Tolak</Text>
-                    </TouchableOpacity>
-                  </View>
+                  <>
+                    <View style={styles.presetRow}>
+                      {JIT_PRESET_MINUTES.map((p) => {
+                        const selectedMinutes = jitOverrides[e.id] ?? e.requestedMinutes
+                        const active = selectedMinutes === p.minutes
+                        return (
+                          <TouchableOpacity
+                            key={p.minutes}
+                            onPress={() =>
+                              setJitOverrides((prev) => ({ ...prev, [e.id]: p.minutes }))
+                            }
+                            style={[
+                              styles.presetChip,
+                              {
+                                backgroundColor: active ? theme.primarySoft : theme.background,
+                                borderColor: active ? theme.primary : theme.border,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={{
+                                color: active ? theme.primary : theme.textMuted,
+                                fontSize: 11,
+                                fontWeight: '600',
+                              }}
+                            >
+                              {p.label}
+                            </Text>
+                          </TouchableOpacity>
+                        )
+                      })}
+                    </View>
+                    <View style={styles.btnRow}>
+                      <TouchableOpacity
+                        disabled={busyId === e.id}
+                        onPress={() => void handleJitAction(e, 'approve')}
+                        style={[styles.okBtn, { backgroundColor: theme.success }]}
+                      >
+                        <Text style={[styles.okBtnText, { color: theme.primaryText }]}>
+                          Setujui ({formatMinutesId(jitOverrides[e.id] ?? e.requestedMinutes)})
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        disabled={busyId === e.id}
+                        onPress={() => void handleJitAction(e, 'reject')}
+                        style={[styles.outlineBtn, { borderColor: theme.border }]}
+                      >
+                        <Text style={[styles.outlineText, { color: theme.text }]}>Tolak</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </>
                 ) : e.isActiveNow ? (
                   <TouchableOpacity
                     disabled={busyId === e.id}
@@ -601,6 +636,8 @@ const styles = StyleSheet.create({
   muted: { fontSize: 12.5, lineHeight: 18 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   pillText: { fontSize: 11.5, fontWeight: '700' },
+  presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+  presetChip: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4 },
   btnRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
   okBtn: { flex: 1, borderRadius: 9, paddingVertical: 9, alignItems: 'center' },
   okBtnText: { color: '#ffffff', fontSize: 12.5, fontWeight: '700' },

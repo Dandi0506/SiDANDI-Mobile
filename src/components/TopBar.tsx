@@ -5,7 +5,8 @@ import { useApp } from '../context/AppContext.tsx'
 import { formatDateTimeShort } from '../utils/fileActions.ts'
 
 export function TopBar() {
-  const { theme, companyCtx, activeCompanyId, effectiveRole, switchCompany } = useApp()
+  const { theme, companyCtx, activeCompanyId, effectiveRole, switchCompany, isOffline, retryConnection } =
+    useApp()
   const [pickerOpen, setPickerOpen] = useState(false)
 
   const memberships = companyCtx?.memberships ?? []
@@ -51,6 +52,18 @@ export function TopBar() {
           </TouchableOpacity>
         )}
       </View>
+
+      {isOffline ? (
+        <View style={[styles.offlineBar, { backgroundColor: theme.danger }]}>
+          <Ionicons name="cloud-offline-outline" size={14} color={theme.primaryText} />
+          <Text style={[styles.jitText, { color: theme.primaryText }]}>
+            Koneksi terputus — periksa jaringan Anda
+          </Text>
+          <TouchableOpacity onPress={() => void retryConnection()} style={styles.retryBtn}>
+            <Text style={[styles.retryText, { color: theme.primaryText }]}>Coba Lagi</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {elevatedUntil ? (
         <View style={[styles.jitBar, { backgroundColor: theme.primary }]}>
@@ -137,6 +150,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 6,
   },
+  offlineBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  retryBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: 'rgba(0,0,0,0.18)',
+  },
+  retryText: { fontSize: 11, fontWeight: '700' },
   jitText: { flex: 1, fontSize: 12, fontWeight: '600' },
   backdrop: {
     flex: 1,

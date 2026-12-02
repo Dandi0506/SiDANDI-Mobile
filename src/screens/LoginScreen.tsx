@@ -34,6 +34,8 @@ export function LoginScreen() {
   // Server URL config
   const [showServerConfig, setShowServerConfig] = useState(false)
   const [serverUrlDraft, setServerUrlDraft] = useState(apiBaseUrl)
+  const [testingConn, setTestingConn] = useState(false)
+  const [connStatus, setConnStatus] = useState<{ ok: boolean; text: string } | null>(null)
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -125,7 +127,36 @@ export function LoginScreen() {
     }
     await setApiBaseUrl(clean)
     setShowServerConfig(false)
+    setConnStatus(null)
     setError('')
+  }
+
+  async function handleTestConnection() {
+    const clean = serverUrlDraft.trim().replace(/\/+$/, '')
+    if (!/^https?:\/\//i.test(clean)) {
+      setConnStatus({ ok: false, text: 'Alamat server harus diawali http:// atau https://' })
+      return
+    }
+    setTestingConn(true)
+    setConnStatus(null)
+    try {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 8000)
+      const res = await fetch(`${clean}/api/health`, { method: 'GET', signal: controller.signal })
+      clearTimeout(timer)
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null
+      if (res.ok && data?.ok) {
+        setConnStatus({ ok: true, text: 'Server SiDANDI aktif dan siap digunakan.' })
+      } else if (res.status === 503) {
+        setConnStatus({ ok: false, text: 'Server sedang tidak aktif / menunggu bangun (HTTP 503).' })
+      } else {
+        setConnStatus({ ok: false, text: data?.error || `Server merespons HTTP ${res.status}.` })
+      }
+    } catch {
+      setConnStatus({ ok: false, text: 'Tidak dapat terhubung ke server. Periksa alamat atau jaringan.' })
+    } finally {
+      setTestingConn(false)
+    }
   }
 
   return (
@@ -283,12 +314,28 @@ export function LoginScreen() {
               placeholderTextColor={theme.textMuted}
               style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
             />
-            <TouchableOpacity
-              onPress={() => void handleSaveServerUrl()}
-              style={[styles.secondaryBtn, { borderColor: theme.border }]}
-            >
-              <Text style={[styles.secondaryBtnText, { color: theme.text }]}>Simpan Alamat Server</Text>
-            </TouchableOpacity>
+            {connStatus ? (
+              <Text style={[styles.errText, { color: connStatus.ok ? theme.success : theme.danger }]}>
+                {connStatus.text}
+              </Text>
+            ) : null}
+            <View style={styles.serverBtnRow}>
+              <TouchableOpacity
+                disabled={testingConn}
+                onPress={() => void handleTestConnection()}
+                style={[styles.secondaryBtn, { flex: 1, borderColor: theme.primary, opacity: testingConn ? 0.7 : 1 }]}
+              >
+                <Text style={[styles.secondaryBtnText, { color: theme.primary }]}>
+                  {testingConn ? 'Menguji...' : 'Tes Koneksi'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => void handleSaveServerUrl()}
+                style={[styles.secondaryBtn, { flex: 1, borderColor: theme.border }]}
+              >
+                <Text style={[styles.secondaryBtnText, { color: theme.text }]}>Simpan</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
       </ScrollView>
@@ -322,6 +369,7 @@ const styles = StyleSheet.create({
   submitText: { fontSize: 14, fontWeight: '700' },
   serverToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   serverToggleText: { fontSize: 12 },
+  serverBtnRow: { flexDirection: 'row', gap: 8 },
   secondaryBtn: { borderWidth: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
   secondaryBtnText: { fontSize: 13, fontWeight: '600' },
 })

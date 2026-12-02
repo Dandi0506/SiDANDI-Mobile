@@ -22,7 +22,10 @@ interface AppContextValue {
   switchCompany: (companyId: CompanyId) => Promise<void>
   refreshCompanyContext: (preferredId?: CompanyId) => Promise<void>
   completeLogin: (session: StoredSession, deviceToken?: string) => Promise<void>
+  updateSessionProfile: (patch: Partial<Pick<StoredSession, 'namaLengkap' | 'requires2faSetup'>>) => Promise<void>
   logout: () => Promise<void>
+  isOffline: boolean
+  retryConnection: () => Promise<void>
   sdk: SiDandiMobileSdk
   themeMode: ThemeMode
   theme: ThemePalette
@@ -45,6 +48,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [themeMode, setThemeMode] = useState<ThemeMode>('dark')
   const [activeTab, setActiveTab] = useState<MainTab>('beranda')
   const [pendingApprovalCount, setPendingApprovalCount] = useState(0)
+  const [isOffline, setIsOffline] = useState(false)
 
   const tokenRef = useRef<string | null>(null)
   const companyRef = useRef<CompanyId>('nkp')
@@ -79,16 +83,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!tokenRef.current) return
       try {
         const ctx = await sdk.company.getContext(preferredId ?? companyRef.current)
+        setIsOffline(false)
         setCompanyCtx(ctx)
         setActiveCompanyId(ctx.activeCompanyId)
         companyRef.current = ctx.activeCompanyId
         await secureStorage.saveCompanyId(ctx.activeCompanyId)
-      } catch {
+      } catch (err) {
+        if (err && typeof err === 'object' && 'code' in err && err.code === 'NETWORK_ERROR') {
+          setIsOffline(true)
+        }
         // Error 401 ditangani otomatis oleh onSessionExpired
       }
     },
     [sdk]
   )
+
+  const retryConnection = useCallback(async () => {
+    try {
+      await sdk.auth.getHealth()
+      setIsOffline(false)
+      if (tokenRef.current) {
+        await refreshCompanyContext()
+      }
+    } catch {
+      setIsOffline(true)
+    }
+  }, [sdk, refreshCompanyContext])
 
   useEffect(() => {
     let mounted = true
@@ -172,12 +192,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     tokenRef.current = nextSession.token
     setSession(nextSession)
     setSessionNotice(null)
+    setIsOffline(false)
     setActiveTab('beranda')
     await secureStorage.saveSession(nextSession)
     if (deviceToken) {
       await secureStorage.saveDeviceToken(deviceToken)
     }
   }, [])
+
+  const updateSessionProfile = useCallback(
+    async (patch: Partial<Pick<StoredSession, 'namaLengkap' | 'requires2faSetup'>>) => {
+      setSession((prev) => {
+        if (!prev) return prev
+        const next = { ...prev, ...patch }
+        void secureStorage.saveSession(next)
+        return next
+      })
+    },
+    []
+  )
 
   const logout = useCallback(async () => {
     try {
@@ -229,7 +262,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       switchCompany,
       refreshCompanyContext,
       completeLogin,
+      updateSessionProfile,
       logout,
+      isOffline,
+      retryConnection,
       sdk,
       themeMode,
       theme,
@@ -254,7 +290,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       switchCompany,
       refreshCompanyContext,
       completeLogin,
+      updateSessionProfile,
       logout,
+      isOffline,
+      retryConnection,
       sdk,
       themeMode,
       theme,
