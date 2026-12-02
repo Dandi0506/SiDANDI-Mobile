@@ -335,10 +335,22 @@ export function DirektoriScreen() {
               const canContactWa = Boolean(waNumber) && (isDev || allowedRoles.includes(effectiveRole))
 
               return (
-                <View key={e.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <View key={e.id} style={[styles.rowItem, { borderBottomColor: theme.border }]}>
                   <View style={styles.rowBetween}>
                     <Text style={[styles.itemTitle, { color: theme.text }]}>{e.nama}</Text>
-                    <View style={[styles.badge, { backgroundColor: theme.badgeBg }]}>
+                    <View
+                      style={[
+                        styles.badge,
+                        {
+                          backgroundColor:
+                            e.status === 'Aktif'
+                              ? theme.successSoft
+                              : e.status === 'Cuti'
+                                ? theme.warningSoft
+                                : theme.dangerSoft,
+                        },
+                      ]}
+                    >
                       <Text
                         style={[
                           styles.badgeText,
@@ -411,12 +423,12 @@ export function DirektoriScreen() {
           filteredAndSortedProjects.map((p) => {
             const clampedProgress = Math.min(100, Math.max(0, Math.round(Number(p.progres) || 0)))
             return (
-              <View key={p.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <View key={p.id} style={[styles.rowItem, { borderBottomColor: theme.border }]}>
                 <View style={styles.rowBetween}>
                   <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={2}>
                     {p.kode} — {p.nama}
                   </Text>
-                  <View style={[styles.badge, { backgroundColor: theme.badgeBg }]}>
+                  <View style={[styles.badge, { backgroundColor: theme.surfaceAlt }]}>
                     <Text style={[styles.badgeText, { color: theme.textMuted }]}>{p.status}</Text>
                   </View>
                 </View>
@@ -452,6 +464,7 @@ export function DirektoriScreen() {
               onPress={() => {}}
               style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}
             >
+              <View style={[styles.handle, { backgroundColor: theme.borderStrong }]} />
               {editingEmp && (
                 <>
                   <Text style={[styles.sheetTitle, { color: theme.text }]}>Kelola Kontak WhatsApp TA</Text>
@@ -532,20 +545,32 @@ export function DirektoriScreen() {
 }
 
 const styles = StyleSheet.create({
-  controls: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
-  segmented: { flexDirection: 'row', padding: 4, borderRadius: 10, borderWidth: 1, gap: 4 },
-  segBtn: { flex: 1, paddingVertical: 8, borderRadius: 7, alignItems: 'center' },
-  segText: { fontSize: 12.5, fontWeight: '700' },
-  searchInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13.5 },
-  content: { padding: 16, gap: 10 },
-  empty: { textAlign: 'center', marginTop: 28, fontSize: 13 },
-  card: { padding: 14, borderRadius: 12, borderWidth: 1, gap: 6 },
+  controls: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 8, gap: 9 },
+  segmented: {
+    flexDirection: 'row',
+    padding: 3,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 3,
+  },
+  segBtn: { flex: 1, paddingVertical: 7, borderRadius: 6, alignItems: 'center' },
+  segText: { fontSize: 12, fontWeight: '600' },
+  searchInput: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13.5,
+  },
+  content: { paddingHorizontal: 18, paddingBottom: 20 },
+  empty: { textAlign: 'center', marginTop: 32, fontSize: 13 },
+  rowItem: { paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, gap: 5 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  itemTitle: { flex: 1, fontSize: 13.5, fontWeight: '700' },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
-  muted: { fontSize: 12.5 },
-  loanTag: { fontSize: 12, fontWeight: '600' },
+  itemTitle: { flex: 1, fontSize: 13.5, fontWeight: '600', letterSpacing: -0.1 },
+  badge: { paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 5 },
+  badgeText: { fontSize: 10.5, fontWeight: '600' },
+  muted: { fontSize: 12, opacity: 0.85 },
+  loanTag: { fontSize: 11.5, fontWeight: '600' },
   contactRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -553,43 +578,52 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 6,
     paddingTop: 8,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   waBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     backgroundColor: '#25D366',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 5.5,
+    borderRadius: 7,
   },
-  waBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  noContactText: { fontSize: 11.5, fontStyle: 'italic' },
+  waBtnText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '700' },
+  noContactText: { fontSize: 11.5, fontStyle: 'italic', opacity: 0.75 },
   devEditBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 7,
+    paddingHorizontal: 9,
     paddingVertical: 5,
   },
   devEditText: { fontSize: 11.5, fontWeight: '600' },
-  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
-  progressTrack: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 },
+  progressTrack: { flex: 1, height: 5, borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 3 },
-  progressLabel: { fontSize: 12, fontWeight: '700', width: 36, textAlign: 'right' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 18, borderTopRightRadius: 18, borderTopWidth: 1, padding: 18, gap: 10 },
-  sheetTitle: { fontSize: 15.5, fontWeight: '700' },
-  fieldLabel: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  progressLabel: { fontSize: 11.5, fontWeight: '600', width: 34, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.52)', justifyContent: 'flex-end' },
+  sheet: {
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 22,
+    gap: 10,
+  },
+  handle: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 4 },
+  sheetTitle: { fontSize: 15, fontWeight: '600' },
+  fieldLabel: { fontSize: 11.5, fontWeight: '600', marginTop: 2 },
   permRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   permText: { fontSize: 13 },
   hintText: { fontSize: 11.5 },
   sheetActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  saveBtn: { flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
-  saveBtnText: { fontSize: 13.5, fontWeight: '700' },
-  deleteBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 11, alignItems: 'center' },
-  deleteBtnText: { fontSize: 13.5, fontWeight: '700' },
+  saveBtn: { flex: 1, borderRadius: 8, paddingVertical: 11, alignItems: 'center' },
+  saveBtnText: { fontSize: 13, fontWeight: '700' },
+  deleteBtn: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 11, alignItems: 'center' },
+  deleteBtnText: { fontSize: 13, fontWeight: '700' },
 })

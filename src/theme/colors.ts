@@ -17,10 +17,13 @@ export interface ThemePalette {
   primary: string
   primaryText: string
   primarySoft: string
-  // Status semantik
+  // Status semantik (selaras SiDANDI Web style.css)
   success: string
+  successSoft: string
   warning: string
+  warningSoft: string
   danger: string
+  dangerSoft: string
 }
 
 // Selaras 100% dengan SiDANDI Web (src/style.css):
@@ -40,8 +43,11 @@ export const DARK_THEME: ThemePalette = {
   primaryText: '#14171A',
   primarySoft: 'rgba(0, 226, 242, 0.11)',
   success: '#4ADE80',
+  successSoft: 'rgba(34, 197, 94, 0.16)',
   warning: '#FBBF24',
+  warningSoft: 'rgba(245, 158, 11, 0.14)',
   danger: '#F87171',
+  dangerSoft: 'rgba(239, 68, 68, 0.16)',
 }
 
 // Mode Terang SiDANDI Web:
@@ -61,8 +67,11 @@ export const LIGHT_THEME: ThemePalette = {
   primaryText: '#FFFFFF',
   primarySoft: 'rgba(0, 151, 167, 0.10)',
   success: '#0E7A3E',
+  successSoft: '#ECFDF3',
   warning: '#A15C07',
+  warningSoft: '#FFFBEB',
   danger: '#C42B1C',
+  dangerSoft: '#FEF2F2',
 }
 
 export function getThemePalette(mode: ThemeMode): ThemePalette {

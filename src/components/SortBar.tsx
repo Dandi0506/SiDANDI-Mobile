@@ -61,17 +61,18 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   label: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '600',
+    letterSpacing: 0.2,
   },
   chips: {
     gap: 6,
-    paddingVertical: 2,
+    paddingVertical: 1,
   },
   chip: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 6,
+    paddingHorizontal: 9,
     paddingVertical: 4,
   },
   chipText: {

@@ -32,8 +32,14 @@ export function BottomTabBar() {
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
           >
+            <View
+              style={[
+                styles.activeIndicator,
+                { backgroundColor: active ? theme.primary : 'transparent' },
+              ]}
+            />
             <View style={styles.iconWrap}>
-              <Ionicons name={active ? tab.activeIcon : tab.icon} size={21} color={color} />
+              <Ionicons name={active ? tab.activeIcon : tab.icon} size={20} color={color} />
               {tab.id === 'approval' && pendingApprovalCount > 0 && (
                 <View style={[styles.badge, { backgroundColor: theme.danger }]}>
                   <Text style={[styles.badgeText, { color: theme.primaryText }]}>
@@ -45,7 +51,7 @@ export function BottomTabBar() {
                 <View style={[styles.redDot, { backgroundColor: theme.danger }]} />
               )}
             </View>
-            <Text style={[styles.label, { color, fontWeight: active ? '700' : '500' }]}>
+            <Text style={[styles.label, { color, fontWeight: active ? '600' : '500' }]}>
               {tab.label}
             </Text>
           </TouchableOpacity>
@@ -58,36 +64,43 @@ export function BottomTabBar() {
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    borderTopWidth: 1,
-    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
     paddingBottom: 8,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingTop: 6,
     gap: 3,
+  },
+  activeIndicator: {
+    position: 'absolute',
+    top: 0,
+    width: 24,
+    height: 2,
+    borderRadius: 1,
   },
   iconWrap: { position: 'relative' },
   badge: {
     position: 'absolute',
-    top: -5,
-    right: -11,
-    minWidth: 16,
-    height: 16,
+    top: -4,
+    right: -10,
+    minWidth: 15,
+    height: 15,
     borderRadius: 8,
-    paddingHorizontal: 4,
+    paddingHorizontal: 3.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: '#ffffff', fontSize: 10, fontWeight: '700' },
+  badgeText: { fontSize: 9.5, fontWeight: '700' },
   redDot: {
     position: 'absolute',
     top: -2,
     right: -4,
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: 4,
   },
-  label: { fontSize: 11 },
+  label: { fontSize: 10.5, letterSpacing: 0.1 },
 })

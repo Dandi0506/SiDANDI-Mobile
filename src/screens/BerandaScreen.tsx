@@ -91,23 +91,19 @@ export function BerandaScreen() {
         </View>
       ) : null}
 
-      <View style={styles.kpiGrid}>
-        <TouchableOpacity
-          onPress={() => setActiveTab('arsip')}
-          style={[styles.kpiCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-        >
-          <Text style={[styles.kpiLabel, { color: theme.textMuted }]}>
-            Arsip ({activeCompanyId.toUpperCase()})
+      <View style={[styles.kpiStrip, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <TouchableOpacity onPress={() => setActiveTab('arsip')} style={styles.kpiCell}>
+          <Text style={[styles.eyebrow, { color: theme.textMuted }]}>
+            ARSIP · {activeCompanyId.toUpperCase()}
           </Text>
           <Text style={[styles.kpiVal, { color: theme.text }]}>{totalDocs}</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={() => setActiveTab('approval')}
-          style={[styles.kpiCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-        >
-          <Text style={[styles.kpiLabel, { color: theme.textMuted }]}>
-            {canManage || pendingTotal > 0 ? 'Perlu Persetujuan' : 'Pengajuan Saya'}
+        <View style={[styles.kpiDivider, { backgroundColor: theme.border }]} />
+
+        <TouchableOpacity onPress={() => setActiveTab('approval')} style={styles.kpiCell}>
+          <Text style={[styles.eyebrow, { color: theme.textMuted }]}>
+            {canManage || pendingTotal > 0 ? 'PERLU PERSETUJUAN' : 'PENGAJUAN SAYA'}
           </Text>
           <Text
             style={[
@@ -115,7 +111,7 @@ export function BerandaScreen() {
               {
                 color:
                   (canManage || pendingTotal > 0 ? pendingTotal : myPendingReqs) > 0
-                    ? theme.warning
+                    ? theme.primary
                     : theme.text,
               },
             ]}
@@ -125,13 +121,13 @@ export function BerandaScreen() {
         </TouchableOpacity>
       </View>
 
-      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      <View style={[styles.callout, { backgroundColor: theme.card, borderLeftColor: theme.primary, borderColor: theme.border }]}>
         <View style={styles.rowBetween}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>
             {canManage ? 'Perlu Tindakan Cepat' : 'Status Pengajuan'}
           </Text>
           <TouchableOpacity onPress={() => setActiveTab('approval')}>
-            <Text style={[styles.link, { color: theme.primary }]}>Buka Kotak Masuk</Text>
+            <Text style={[styles.link, { color: theme.primary }]}>Buka Kotak Masuk →</Text>
           </TouchableOpacity>
         </View>
         <Text style={[styles.muted, { color: theme.textMuted }]}>
@@ -145,58 +141,86 @@ export function BerandaScreen() {
         </Text>
       </View>
 
-      <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Dokumen Arsip Terbaru</Text>
+      <View style={[styles.sectionHeader, { borderBottomColor: theme.border }]}>
+        <Text style={[styles.eyebrow, { color: theme.textMuted }]}>DOKUMEN ARSIP TERBARU</Text>
         <TouchableOpacity onPress={() => setActiveTab('arsip')}>
           <Text style={[styles.link, { color: theme.primary }]}>Lihat Semua</Text>
         </TouchableOpacity>
       </View>
 
       {recentDocs.length === 0 ? (
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <View style={styles.emptyWrap}>
           <Text style={[styles.muted, { color: theme.textMuted }]}>
             Belum ada dokumen arsip untuk perusahaan ini.
           </Text>
         </View>
       ) : (
-        recentDocs.map((doc) => (
-          <TouchableOpacity
-            key={doc.id}
-            onPress={() => setActiveTab('arsip')}
-            style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
-          >
-            <View style={styles.rowBetween}>
-              <Text style={[styles.docTitle, { color: theme.text }]} numberOfLines={1}>
-                {doc.title}
-              </Text>
-              <View style={[styles.pill, { backgroundColor: theme.badgeBg }]}>
-                <Text style={[styles.pillText, { color: theme.textMuted }]}>{doc.docType}</Text>
+        <View>
+          {recentDocs.map((doc) => (
+            <TouchableOpacity
+              key={doc.id}
+              onPress={() => setActiveTab('arsip')}
+              style={[styles.docRow, { borderBottomColor: theme.border }]}
+            >
+              <View style={styles.rowBetween}>
+                <Text style={[styles.docTitle, { color: theme.text }]} numberOfLines={1}>
+                  {doc.title}
+                </Text>
+                <View style={[styles.pill, { backgroundColor: theme.surfaceAlt }]}>
+                  <Text style={[styles.pillText, { color: theme.textMuted }]}>{doc.docType}</Text>
+                </View>
               </View>
-            </View>
-            <Text style={[styles.docMeta, { color: theme.textMuted }]}>
-              @{doc.authorUsername} · {formatDateTimeShort(doc.updatedAt)}
-            </Text>
-          </TouchableOpacity>
-        ))
+              <Text style={[styles.docMeta, { color: theme.textMuted }]}>
+                @{doc.authorUsername} · {formatDateTimeShort(doc.updatedAt)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       )}
     </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12 },
-  kpiGrid: { flexDirection: 'row', gap: 12 },
-  kpiCard: { flex: 1, padding: 14, borderRadius: 12, borderWidth: 1 },
-  kpiLabel: { fontSize: 12, fontWeight: '500' },
-  kpiVal: { fontSize: 24, fontWeight: '700', marginTop: 4 },
-  card: { padding: 14, borderRadius: 12, borderWidth: 1, gap: 6 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
+  content: { paddingHorizontal: 18, paddingVertical: 16, gap: 14 },
+  kpiStrip: {
+    flexDirection: 'row',
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  kpiCell: { flex: 1, paddingVertical: 14, paddingHorizontal: 14 },
+  kpiDivider: { width: StyleSheet.hairlineWidth, marginVertical: 12 },
+  eyebrow: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0.7 },
+  kpiVal: { fontSize: 26, fontWeight: '700', marginTop: 4, fontVariant: ['tabular-nums'] },
+  card: { padding: 14, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, gap: 6 },
+  callout: {
+    padding: 14,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 3,
+    gap: 6,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: 8,
+    marginTop: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  sectionTitle: { fontSize: 14, fontWeight: '700' },
-  link: { fontSize: 12.5, fontWeight: '600' },
+  sectionTitle: { fontSize: 13.5, fontWeight: '600' },
+  link: { fontSize: 12, fontWeight: '600' },
   muted: { fontSize: 12.5, lineHeight: 18 },
-  docTitle: { flex: 1, fontSize: 13.5, fontWeight: '600' },
-  docMeta: { fontSize: 12 },
-  pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  pillText: { fontSize: 11, fontWeight: '600' },
+  emptyWrap: { paddingVertical: 16 },
+  docRow: {
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 4,
+  },
+  docTitle: { flex: 1, fontSize: 13.5, fontWeight: '600', letterSpacing: -0.1 },
+  docMeta: { fontSize: 11.5, opacity: 0.85 },
+  pill: { paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 5 },
+  pillText: { fontSize: 10.5, fontWeight: '600' },
 })

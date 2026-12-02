@@ -127,35 +127,33 @@ export function CardListSkeleton({
       {Array.from({ length: count }).map((_, idx) => (
         <View
           key={idx}
-          style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
+          style={[styles.rowCard, { borderBottomColor: theme.border }]}
         >
           <View style={styles.rowBetween}>
-            <SkeletonBox width="66%" height={15} borderRadius={6} />
-            <SkeletonBox width={62} height={20} borderRadius={6} />
+            <SkeletonBox width="66%" height={14} borderRadius={5} />
+            <SkeletonBox width={58} height={18} borderRadius={5} />
           </View>
 
-          <SkeletonBox width="84%" height={12} borderRadius={5} />
+          <SkeletonBox width="80%" height={11} borderRadius={4} />
 
           {variant === 'arsip' && (
             <View style={styles.rowBetween}>
-              <SkeletonBox width={120} height={12} borderRadius={5} />
-              <SkeletonBox width={78} height={12} borderRadius={5} />
+              <SkeletonBox width={115} height={11} borderRadius={4} />
+              <SkeletonBox width={74} height={11} borderRadius={4} />
             </View>
           )}
 
           {variant === 'approval' && (
             <View style={styles.btnRow}>
-              <SkeletonBox width="48%" height={34} borderRadius={9} />
-              <SkeletonBox width="48%" height={34} borderRadius={9} />
+              <SkeletonBox width="48%" height={32} borderRadius={7} />
+              <SkeletonBox width="48%" height={32} borderRadius={7} />
             </View>
           )}
 
-          {variant === 'pegawai' && <SkeletonBox width="52%" height={12} borderRadius={5} />}
-
           {variant === 'proyek' && (
             <View style={styles.rowBetween}>
-              <SkeletonBox width="84%" height={7} borderRadius={4} />
-              <SkeletonBox width={30} height={12} borderRadius={5} />
+              <SkeletonBox width="84%" height={5} borderRadius={3} />
+              <SkeletonBox width={30} height={11} borderRadius={4} />
             </View>
           )}
         </View>
@@ -181,10 +179,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   bootTab: { flex: 1, alignItems: 'center', gap: 5 },
-  stack: { gap: 10 },
-  kpiGrid: { flexDirection: 'row', gap: 12 },
-  kpiCard: { flex: 1, padding: 14, borderRadius: 12, borderWidth: 1 },
-  card: { padding: 14, borderRadius: 12, borderWidth: 1, gap: 8 },
+  stack: { gap: 4 },
+  kpiGrid: { flexDirection: 'row', gap: 10 },
+  kpiCard: { flex: 1, padding: 14, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
+  card: { padding: 14, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, gap: 8 },
+  rowCard: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, gap: 8 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   btnRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 4 },
 })

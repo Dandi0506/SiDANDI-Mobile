@@ -26,12 +26,12 @@ export function TopBar() {
         <View style={styles.brandWrap}>
           <View style={styles.titleRow}>
             <Text style={[styles.brand, { color: theme.text }]}>SiDANDI</Text>
-            <View style={[styles.mobilePill, { backgroundColor: theme.primary }]}>
-              <Text style={[styles.mobilePillText, { color: theme.primaryText }]}>MOBILE</Text>
+            <View style={[styles.mobilePill, { backgroundColor: theme.primarySoft, borderColor: theme.primary }]}>
+              <Text style={[styles.mobilePillText, { color: theme.primary }]}>MOBILE</Text>
             </View>
           </View>
           <Text style={[styles.sub, { color: theme.textMuted }]} numberOfLines={1}>
-            Peran: {effectiveRole.toUpperCase()}
+            {effectiveRole.toUpperCase()}
             {activeCompany ? ` · ${activeCompany.name}` : ''}
           </Text>
         </View>
@@ -42,13 +42,13 @@ export function TopBar() {
             onPress={() => setPickerOpen(true)}
             style={[
               styles.companyBtn,
-              { backgroundColor: theme.background, borderColor: theme.border },
+              { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
             ]}
           >
             <Text style={[styles.companyBtnText, { color: theme.text }]}>
               {activeCompany.code}
             </Text>
-            {canSwitch && <Ionicons name="chevron-down" size={14} color={theme.textMuted} />}
+            {canSwitch && <Ionicons name="chevron-down" size={13} color={theme.textMuted} />}
           </TouchableOpacity>
         )}
       </View>
@@ -80,6 +80,7 @@ export function TopBar() {
             onPress={() => {}}
             style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}
           >
+            <View style={[styles.handle, { backgroundColor: theme.borderStrong }]} />
             <Text style={[styles.sheetTitle, { color: theme.text }]}>Pilih Perusahaan Aktif</Text>
             {memberships.map((m) => {
               const selected = m.companyId === activeCompanyId
@@ -122,70 +123,84 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 10,
   },
   brandWrap: { flex: 1, minWidth: 0 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  brand: { fontSize: 16, fontWeight: '700', letterSpacing: 0.4 },
-  mobilePill: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 },
-  mobilePillText: { fontSize: 10, fontWeight: '700' },
-  sub: { fontSize: 12, marginTop: 2 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  brand: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
+  mobilePill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  mobilePillText: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.6 },
+  sub: { fontSize: 11.5, marginTop: 1, opacity: 0.85 },
   companyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
-    borderWidth: 1,
+    paddingVertical: 6,
+    borderRadius: 7,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  companyBtnText: { fontSize: 12, fontWeight: '700' },
+  companyBtnText: { fontSize: 12, fontWeight: '600', letterSpacing: 0.3 },
   jitBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 6,
   },
   offlineBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 6,
   },
   retryBtn: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: 'rgba(0,0,0,0.18)',
+    borderRadius: 5,
+    backgroundColor: 'rgba(0,0,0,0.2)',
   },
   retryText: { fontSize: 11, fontWeight: '700' },
-  jitText: { flex: 1, fontSize: 12, fontWeight: '600' },
+  jitText: { flex: 1, fontSize: 11.5, fontWeight: '600' },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: 'rgba(0,0,0,0.52)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderTopWidth: 1,
-    padding: 18,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 22,
     gap: 10,
   },
-  sheetTitle: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 6,
+  },
+  sheetTitle: { fontSize: 15, fontWeight: '600', marginBottom: 2 },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     gap: 10,
   },
-  optionTitle: { fontSize: 14, fontWeight: '600' },
-  optionSub: { fontSize: 12, marginTop: 2 },
+  optionTitle: { fontSize: 13.5, fontWeight: '600' },
+  optionSub: { fontSize: 11.5, marginTop: 2 },
 })

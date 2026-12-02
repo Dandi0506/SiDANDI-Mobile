@@ -180,8 +180,8 @@ export function LoginScreen() {
         automaticallyAdjustKeyboardInsets
       >
         <View style={styles.header}>
-          <View style={[styles.logoBox, { backgroundColor: theme.primary }]}>
-            <Ionicons name="document-text-outline" size={28} color={theme.primaryText} />
+          <View style={[styles.logoBox, { backgroundColor: theme.primarySoft, borderColor: theme.primary }]}>
+            <Ionicons name="document-text-outline" size={26} color={theme.primary} />
           </View>
           <Text style={[styles.title, { color: theme.text }]}>SiDANDI Mobile</Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>
@@ -347,29 +347,47 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 20, gap: 16 },
   header: { alignItems: 'center', gap: 6, marginBottom: 4 },
-  logoBox: { width: 54, height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 22, fontWeight: '700' },
-  subtitle: { fontSize: 13 },
-  alertBox: { padding: 12, borderRadius: 10, borderWidth: 1 },
-  alertText: { fontSize: 12.5, lineHeight: 18 },
-  card: { borderRadius: 14, borderWidth: 1, padding: 16, gap: 10 },
-  label: { fontSize: 12, fontWeight: '600' },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
-  passRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10 },
+  logoBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { fontSize: 21, fontWeight: '700', letterSpacing: -0.3 },
+  subtitle: { fontSize: 12.5, opacity: 0.85 },
+  alertBox: { padding: 11, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth },
+  alertText: { fontSize: 12, lineHeight: 17 },
+  card: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 18, gap: 10 },
+  label: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.2 },
+  input: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+  passRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+  },
   passInput: { flex: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
   eyeBtn: { paddingHorizontal: 12, paddingVertical: 10 },
-  totpTitle: { fontSize: 15, fontWeight: '700' },
+  totpTitle: { fontSize: 15, fontWeight: '600' },
   totpMsg: { fontSize: 12.5, lineHeight: 18 },
   otpInput: { textAlign: 'center', fontSize: 22, letterSpacing: 6, fontWeight: '700' },
   trustRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
   trustText: { fontSize: 13 },
   backLink: { fontSize: 12.5, fontWeight: '600', marginTop: 2 },
   errText: { fontSize: 12.5, fontWeight: '500' },
-  submitBtn: { borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
-  submitText: { fontSize: 14, fontWeight: '700' },
+  submitBtn: { borderRadius: 8, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
+  submitText: { fontSize: 13.5, fontWeight: '700' },
   serverToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  serverToggleText: { fontSize: 12 },
+  serverToggleText: { fontSize: 11.5 },
   serverBtnRow: { flexDirection: 'row', gap: 8 },
-  secondaryBtn: { borderWidth: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
-  secondaryBtnText: { fontSize: 13, fontWeight: '600' },
+  secondaryBtn: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingVertical: 10, alignItems: 'center' },
+  secondaryBtnText: { fontSize: 12.5, fontWeight: '600' },
 })

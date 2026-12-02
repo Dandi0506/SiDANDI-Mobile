@@ -224,13 +224,13 @@ export function ArsipScreen() {
                 setRequestNote('')
                 setSelectedDoc(doc)
               }}
-              style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
+              style={[styles.card, { borderBottomColor: theme.border }]}
             >
               <View style={styles.rowBetween}>
                 <Text style={[styles.docTitle, { color: theme.text }]} numberOfLines={2}>
                   {doc.title}
                 </Text>
-                <View style={[styles.badge, { backgroundColor: theme.badgeBg }]}>
+                <View style={[styles.badge, { backgroundColor: theme.surfaceAlt }]}>
                   <Text style={[styles.badgeText, { color: theme.textMuted }]}>{doc.docType}</Text>
                 </View>
               </View>
@@ -238,18 +238,25 @@ export function ArsipScreen() {
                 <Text style={[styles.meta, { color: theme.textMuted }]}>
                   @{doc.authorUsername} · {formatBytes(doc.fileSize)}
                 </Text>
-                <Text
+                <View
                   style={[
-                    styles.statusText,
-                    { color: doc.canDownload ? theme.success : theme.warning },
+                    styles.statusPill,
+                    { backgroundColor: doc.canDownload ? theme.successSoft : theme.warningSoft },
                   ]}
                 >
-                  {doc.canDownload
-                    ? 'Akses Penuh'
-                    : doc.myRequest?.status === 'pending'
-                      ? 'Menunggu Persetujuan'
-                      : 'Perlu Izin Akses'}
-                </Text>
+                  <Text
+                    style={[
+                      styles.statusText,
+                      { color: doc.canDownload ? theme.success : theme.warning },
+                    ]}
+                  >
+                    {doc.canDownload
+                      ? 'Akses Penuh'
+                      : doc.myRequest?.status === 'pending'
+                        ? 'Menunggu Persetujuan'
+                        : 'Perlu Izin Akses'}
+                  </Text>
+                </View>
               </View>
             </TouchableOpacity>
           ))
@@ -349,28 +356,44 @@ export function ArsipScreen() {
 }
 
 const styles = StyleSheet.create({
-  topControls: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
-  searchInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13.5 },
-  chips: { gap: 8, paddingBottom: 4 },
-  chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 6 },
-  chipText: { fontSize: 12, fontWeight: '600' },
-  listContent: { padding: 16, gap: 10 },
-  empty: { textAlign: 'center', marginTop: 28, fontSize: 13 },
-  card: { padding: 14, borderRadius: 12, borderWidth: 1, gap: 8 },
+  topControls: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 8, gap: 9 },
+  searchInput: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13.5,
+  },
+  chips: { gap: 6, paddingBottom: 2 },
+  chip: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5 },
+  chipText: { fontSize: 11.5, fontWeight: '600' },
+  listContent: { paddingHorizontal: 18, paddingBottom: 20 },
+  empty: { textAlign: 'center', marginTop: 32, fontSize: 13 },
+  card: { paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, gap: 6 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  docTitle: { flex: 1, fontSize: 13.5, fontWeight: '600' },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  badgeText: { fontSize: 11, fontWeight: '600' },
-  meta: { fontSize: 12 },
-  statusText: { fontSize: 12, fontWeight: '600' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 18, borderTopRightRadius: 18, borderTopWidth: 1, padding: 18, gap: 10 },
+  docTitle: { flex: 1, fontSize: 13.5, fontWeight: '600', letterSpacing: -0.1 },
+  badge: { paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 5 },
+  badgeText: { fontSize: 10.5, fontWeight: '600' },
+  meta: { fontSize: 11.5, opacity: 0.85 },
+  statusPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5 },
+  statusText: { fontSize: 11, fontWeight: '600' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.52)', justifyContent: 'flex-end' },
+  sheet: {
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 22,
+    gap: 10,
+  },
+  handle: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 4 },
   sheetMeta: { fontSize: 12 },
-  sheetTitle: { fontSize: 16, fontWeight: '700' },
+  sheetTitle: { fontSize: 15.5, fontWeight: '600' },
   actionRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  primaryBtn: { flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
-  primaryBtnText: { fontSize: 13.5, fontWeight: '700' },
-  outlineBtn: { flex: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
-  outlineBtnText: { fontSize: 13.5, fontWeight: '600' },
+  primaryBtn: { flex: 1, borderRadius: 8, paddingVertical: 11, alignItems: 'center' },
+  primaryBtnText: { fontSize: 13, fontWeight: '700' },
+  outlineBtn: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingVertical: 11, alignItems: 'center' },
+  outlineBtnText: { fontSize: 13, fontWeight: '600' },
   reqBox: { gap: 8, marginTop: 6 },
 })
