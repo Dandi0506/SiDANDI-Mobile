@@ -305,7 +305,7 @@ export function DirektoriScreen() {
           onChangeText={setQuery}
           onSubmitEditing={() => void loadData(query)}
           returnKeyType="search"
-          placeholder={subTab === 'pegawai' ? 'Cari nama, jabatan, atau SKK...' : 'Cari kode, nama proyek, atau PIC...'}
+          placeholder={subTab === 'pegawai' ? 'Cari nama, jabatan, atau unit...' : 'Cari kode, nama proyek, atau PIC...'}
           placeholderTextColor={theme.textMuted}
           style={[styles.searchInput, { color: theme.text, backgroundColor: theme.card, borderColor: theme.border }]}
         />
@@ -359,7 +359,6 @@ export function DirektoriScreen() {
                   <Text style={[styles.muted, { color: theme.textMuted }]}>
                     {e.jabatan} · {e.unit}
                   </Text>
-                  {e.skk ? <Text style={[styles.skk, { color: theme.text }]}>SKK: {e.skk}</Text> : null}
                   {e.activeLoan ? (
                     <Text style={[styles.loanTag, { color: theme.primary }]}>
                       KSO aktif (dari {e.activeLoan.ownerCode}) · {e.activeLoan.projectName}
@@ -546,7 +545,6 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   badgeText: { fontSize: 11, fontWeight: '700' },
   muted: { fontSize: 12.5 },
-  skk: { fontSize: 12, fontWeight: '500' },
   loanTag: { fontSize: 12, fontWeight: '600' },
   contactRow: {
     flexDirection: 'row',

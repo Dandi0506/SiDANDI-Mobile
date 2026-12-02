@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState, type ComponentRef } from 'react'
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -36,10 +37,26 @@ export function LoginScreen() {
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [keyboardHeight, setKeyboardHeight] = useState(0)
+  const passwordInputRef = useRef<ComponentRef<typeof TextInput> | null>(null)
+  const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null)
 
   useEffect(() => {
     setServerUrlDraft(apiBaseUrl)
   }, [apiBaseUrl])
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKeyboardHeight(e.endCoordinates?.height ?? 0)
+    })
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardHeight(0)
+    })
+    return () => {
+      showSub.remove()
+      hideSub.remove()
+    }
+  }, [])
 
   const isInsecureHttp = /^http:\/\//i.test(apiBaseUrl)
 
@@ -114,9 +131,23 @@ export function LoginScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.root, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 16}
     >
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[
+          styles.scroll,
+          keyboardHeight > 0 && {
+            justifyContent: 'flex-start',
+            paddingTop: 28,
+            paddingBottom: Platform.OS === 'android' ? keyboardHeight + 32 : 32,
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        automaticallyAdjustKeyboardInsets
+      >
         <View style={styles.header}>
           <View style={[styles.logoBox, { backgroundColor: theme.primary }]}>
             <Ionicons name="document-text-outline" size={28} color={theme.primaryText} />
@@ -150,6 +181,8 @@ export function LoginScreen() {
                 onChangeText={setUsername}
                 autoCapitalize="none"
                 autoCorrect={false}
+                returnKeyType="next"
+                onSubmitEditing={() => passwordInputRef.current?.focus()}
                 placeholder="Masukkan nama pengguna"
                 placeholderTextColor={theme.textMuted}
                 style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
@@ -158,9 +191,12 @@ export function LoginScreen() {
               <Text style={[styles.label, { color: theme.textMuted }]}>Kata Sandi</Text>
               <View style={[styles.passRow, { borderColor: theme.border, backgroundColor: theme.background }]}>
                 <TextInput
+                  ref={passwordInputRef}
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry={!showPassword}
+                  returnKeyType="done"
+                  onSubmitEditing={() => void handleSubmit()}
                   placeholder="Masukkan kata sandi"
                   placeholderTextColor={theme.textMuted}
                   style={[styles.passInput, { color: theme.text }]}
@@ -240,6 +276,9 @@ export function LoginScreen() {
               onChangeText={setServerUrlDraft}
               autoCapitalize="none"
               autoCorrect={false}
+              returnKeyType="done"
+              onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120)}
+              onSubmitEditing={() => void handleSaveServerUrl()}
               placeholder="https://sidandi.onrender.com"
               placeholderTextColor={theme.textMuted}
               style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}

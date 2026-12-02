@@ -208,6 +208,24 @@ export function ApprovalScreen() {
   const sortedElevations = useMemo(() => sortApprovalList(elevations, sortBy), [elevations, sortBy])
   const sortedKsoLoans = useMemo(() => sortApprovalList(ksoLoans, sortBy), [ksoLoans, sortBy])
 
+  const tabPendingCounts = useMemo<Record<SubTab, number>>(
+    () => ({
+      arsip: archiveReqs.filter((r) => r.status === 'pending').length,
+      jit: isDev ? elevations.filter((e) => e.status === 'pending').length : 0,
+      kso: canManage ? ksoLoans.filter((l) => l.status === 'pending' && canApproveKsoLoan(l)).length : 0,
+    }),
+    [archiveReqs, elevations, ksoLoans, isDev, canManage, canApproveKsoLoan]
+  )
+
+  const myPendingArchiveCount = useMemo(
+    () => myDocs.filter((d) => d.myRequest?.status === 'pending').length,
+    [myDocs]
+  )
+  const myPendingJitCount = useMemo(
+    () => elevations.filter((e) => e.status === 'pending').length,
+    [elevations]
+  )
+
   if (refreshing) {
     return (
       <ScrollView
@@ -230,7 +248,16 @@ export function ApprovalScreen() {
 
         {archiveReqs.length > 0 && (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.title, { color: theme.text }]}>Permintaan Masuk untuk Dokumen Saya</Text>
+            <View style={styles.titleRow}>
+              <Text style={[styles.title, { color: theme.text }]}>Permintaan Masuk untuk Dokumen Saya</Text>
+              {tabPendingCounts.arsip > 0 && (
+                <View style={[styles.redBadge, { backgroundColor: theme.danger }]}>
+                  <Text style={[styles.redBadgeText, { color: theme.primaryText }]}>
+                    {tabPendingCounts.arsip > 99 ? '99+' : tabPendingCounts.arsip}
+                  </Text>
+                </View>
+              )}
+            </View>
             {archiveReqs.map((r) => (
               <View key={r.requestId} style={[styles.subCard, { borderColor: theme.border }]}>
                 <Text style={[styles.itemTitle, { color: theme.text }]}>{r.docTitle}</Text>
@@ -264,7 +291,16 @@ export function ApprovalScreen() {
         )}
 
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>Permintaan Akses Arsip Saya</Text>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: theme.text }]}>Permintaan Akses Arsip Saya</Text>
+            {myPendingArchiveCount > 0 && (
+              <View style={[styles.redBadge, { backgroundColor: theme.danger }]}>
+                <Text style={[styles.redBadgeText, { color: theme.primaryText }]}>
+                  {myPendingArchiveCount > 99 ? '99+' : myPendingArchiveCount}
+                </Text>
+              </View>
+            )}
+          </View>
           {myDocs.length === 0 ? (
             <Text style={[styles.muted, { color: theme.textMuted }]}>
               Belum ada permintaan akses dokumen.
@@ -282,7 +318,16 @@ export function ApprovalScreen() {
         </View>
 
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>Pengajuan Admin Sementara</Text>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: theme.text }]}>Pengajuan Admin Sementara</Text>
+            {myPendingJitCount > 0 && (
+              <View style={[styles.redBadge, { backgroundColor: theme.danger }]}>
+                <Text style={[styles.redBadgeText, { color: theme.primaryText }]}>
+                  {myPendingJitCount > 99 ? '99+' : myPendingJitCount}
+                </Text>
+              </View>
+            )}
+          </View>
           {elevations.length === 0 ? (
             <Text style={[styles.muted, { color: theme.textMuted }]}>
               Belum ada riwayat pengajuan Admin Sementara.
@@ -317,20 +362,36 @@ export function ApprovalScreen() {
       <View style={[styles.segmented, { backgroundColor: theme.card, borderColor: theme.border }]}>
         {availableTabs.map((t) => {
           const active = subTab === t
+          const pendingCount = tabPendingCounts[t]
           return (
             <TouchableOpacity
               key={t}
               onPress={() => setSubTab(t)}
-              style={[styles.segBtn, active && { backgroundColor: theme.primary }]}
+              style={[
+                styles.segBtn,
+                { flex: t === 'jit' ? 1.6 : 1 },
+                active && { backgroundColor: theme.primary },
+              ]}
             >
-              <Text
-                style={[
-                  styles.segText,
-                  { color: active ? theme.primaryText : theme.textMuted },
-                ]}
-              >
-                {SUBTAB_LABELS[t]}
-              </Text>
+              <View style={styles.segLabelWrap}>
+                <Text
+                  style={[
+                    styles.segText,
+                    { color: active ? theme.primaryText : theme.textMuted },
+                  ]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {SUBTAB_LABELS[t]}
+                </Text>
+                {pendingCount > 0 && (
+                  <View style={[styles.redBadge, { backgroundColor: theme.danger }]}>
+                    <Text style={[styles.redBadgeText, { color: theme.primaryText }]}>
+                      {pendingCount > 99 ? '99+' : pendingCount}
+                    </Text>
+                  </View>
+                )}
+              </View>
             </TouchableOpacity>
           )
         })}
@@ -393,7 +454,7 @@ export function ApprovalScreen() {
             sortedElevations.map((e) => (
               <View key={e.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <View style={styles.rowBetween}>
-                  <Text style={[styles.itemTitle, { color: theme.text }]}>
+                  <Text style={[styles.itemTitle, styles.flexText, { color: theme.text }]}>
                     {e.namaLengkap} (@{e.username})
                   </Text>
                   <Text style={[styles.pillText, { color: theme.primary }]}>
@@ -501,8 +562,35 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 4,
   },
-  segBtn: { flex: 1, paddingVertical: 8, borderRadius: 7, alignItems: 'center' },
-  segText: { fontSize: 12, fontWeight: '700' },
+  segBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 0,
+    overflow: 'hidden',
+  },
+  segLabelWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    maxWidth: '100%',
+  },
+  segText: { fontSize: 11.5, fontWeight: '700', flexShrink: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  flexText: { flex: 1 },
+  redBadge: {
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  redBadgeText: { fontSize: 10, fontWeight: '700' },
   sortWrap: { paddingHorizontal: 16, paddingTop: 10 },
   content: { padding: 16, gap: 10 },
   empty: { textAlign: 'center', marginTop: 28, fontSize: 13 },

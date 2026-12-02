@@ -123,7 +123,12 @@ export function ProfilScreen() {
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Keamanan 2FA &amp; Perangkat</Text>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Keamanan 2FA &amp; Perangkat</Text>
+          {session?.requires2faSetup && !twoFa?.enabled && (
+            <View style={[styles.redDot, { backgroundColor: theme.danger }]} />
+          )}
+        </View>
         {refreshing ? (
           <View style={{ gap: 8 }}>
             <SkeletonBox width="100%" height={14} borderRadius={5} />
@@ -250,6 +255,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 14, fontWeight: '700' },
   muted: { fontSize: 12.5, lineHeight: 18 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  redDot: { width: 8, height: 8, borderRadius: 4 },
   presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   presetChip: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13 },

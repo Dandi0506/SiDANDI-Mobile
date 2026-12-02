@@ -17,7 +17,7 @@ const TABS: Array<{
 ]
 
 export function BottomTabBar() {
-  const { theme, activeTab, setActiveTab, pendingApprovalCount } = useApp()
+  const { theme, session, activeTab, setActiveTab, pendingApprovalCount } = useApp()
 
   return (
     <View style={[styles.bar, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
@@ -40,6 +40,9 @@ export function BottomTabBar() {
                     {pendingApprovalCount > 99 ? '99+' : pendingApprovalCount}
                   </Text>
                 </View>
+              )}
+              {tab.id === 'profil' && session?.requires2faSetup && (
+                <View style={[styles.redDot, { backgroundColor: theme.danger }]} />
               )}
             </View>
             <Text style={[styles.label, { color, fontWeight: active ? '700' : '500' }]}>
@@ -78,5 +81,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { color: '#ffffff', fontSize: 10, fontWeight: '700' },
+  redDot: {
+    position: 'absolute',
+    top: -2,
+    right: -4,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
   label: { fontSize: 11 },
 })

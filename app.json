@@ -11,6 +11,7 @@
     },
     "android": {
       "package": "id.sidandi.mobile",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#2B2D31"
       }

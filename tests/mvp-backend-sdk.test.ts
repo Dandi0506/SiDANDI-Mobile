@@ -217,4 +217,76 @@ describe('SiDANDI Mobile MVP Backend SDK', () => {
     assert.equal(ph.whatsapp, '6281234567890')
     assert.equal(ph.whatsapp_roles, 'dev,admin')
   })
+
+  it('menangani respons 503 non-JSON (mis. Render suspended HTML) dengan ApiError(503) tanpa crash', async () => {
+    const sdk = createSiDandiMobileSdk({
+      baseUrl: 'https://sidandi.onrender.com',
+      getToken: () => null,
+      fetchImpl: (async () =>
+        new Response('<html><body>Service Suspended</body></html>', {
+          status: 503,
+          headers: { 'Content-Type': 'text/html' },
+        })) as typeof fetch,
+    })
+
+    await assert.rejects(
+      () => sdk.auth.login({ username: 'dev', password: 'secret' }),
+      (err: unknown) => err instanceof ApiError && err.status === 503 && err.message.includes('503')
+    )
+  })
+
+  it('menangani error jaringan offline (NETWORK_ERROR) dan timeout (TIMEOUT / 408)', async () => {
+    const offlineSdk = createSiDandiMobileSdk({
+      baseUrl: 'https://sidandi.example.com',
+      getToken: () => 'sd_token',
+      fetchImpl: (async () => {
+        throw new TypeError('Network request failed')
+      }) as typeof fetch,
+    })
+
+    await assert.rejects(
+      () => offlineSdk.directory.listProjects('nkp'),
+      (err: unknown) => err instanceof ApiError && err.status === 0 && err.code === 'NETWORK_ERROR'
+    )
+
+    const timeoutSdk = createSiDandiMobileSdk({
+      baseUrl: 'https://sidandi.example.com',
+      getToken: () => 'sd_token',
+      timeoutMs: 25,
+      fetchImpl: (async (_url: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+        })) as typeof fetch,
+    })
+
+    await assert.rejects(
+      () => timeoutSdk.archive.list({ companyId: 'nkp' }),
+      (err: unknown) => err instanceof ApiError && err.status === 408 && err.code === 'TIMEOUT'
+    )
+  })
+
+  it('menolak akses lintas perusahaan / RBAC (403) tanpa memicu logout sesi', async () => {
+    let expiredCalled = false
+    let sentCompanyHeader = ''
+    const sdk = createSiDandiMobileSdk({
+      baseUrl: 'https://sidandi.example.com',
+      getToken: () => 'sd_user_nkp',
+      getCompanyId: () => 'nkp',
+      onSessionExpired: () => {
+        expiredCalled = true
+      },
+      fetchImpl: (async (_url: string | URL | Request, init?: RequestInit) => {
+        const headers = (init?.headers ?? {}) as Record<string, string>
+        sentCompanyHeader = headers['X-Company-Id'] || ''
+        return jsonResponse({ error: 'Forbidden: Anda tidak memiliki akses ke dokumen perusahaan ini.' }, 403)
+      }) as typeof fetch,
+    })
+
+    await assert.rejects(
+      () => sdk.archive.downloadDocx('arc-phl-secret'),
+      (err: unknown) => err instanceof ApiError && err.status === 403
+    )
+    assert.equal(sentCompanyHeader, 'nkp')
+    assert.equal(expiredCalled, false)
+  })
 })

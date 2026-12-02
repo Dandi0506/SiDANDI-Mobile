@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 6,
   },
-  jitText: { fontSize: 12, fontWeight: '600' },
+  jitText: { flex: 1, fontSize: 12, fontWeight: '600' },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.55)',
