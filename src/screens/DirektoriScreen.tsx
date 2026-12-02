@@ -305,7 +305,7 @@ export function DirektoriScreen() {
           onChangeText={setQuery}
           onSubmitEditing={() => void loadData(query)}
           returnKeyType="search"
-          placeholder={subTab === 'pegawai' ? 'Cari nama, jabatan, atau unit...' : 'Cari kode, nama proyek, atau PIC...'}
+          placeholder={subTab === 'pegawai' ? 'Cari nama atau jabatan...' : 'Cari kode, nama proyek, atau PIC...'}
           placeholderTextColor={theme.textMuted}
           style={[styles.searchInput, { color: theme.text, backgroundColor: theme.card, borderColor: theme.border }]}
         />
@@ -368,9 +368,7 @@ export function DirektoriScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Text style={[styles.muted, { color: theme.textMuted }]}>
-                    {e.jabatan} · {e.unit}
-                  </Text>
+                  <Text style={[styles.muted, { color: theme.textMuted }]}>{e.jabatan}</Text>
                   {e.activeLoan ? (
                     <Text style={[styles.loanTag, { color: theme.primary }]}>
                       KSO aktif (dari {e.activeLoan.ownerCode}) · {e.activeLoan.projectName}
