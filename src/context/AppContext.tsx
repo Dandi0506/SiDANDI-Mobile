@@ -22,6 +22,8 @@ interface AppContextValue {
   switchCompany: (companyId: CompanyId) => Promise<void>
   refreshCompanyContext: (preferredId?: CompanyId) => Promise<void>
   completeLogin: (session: StoredSession, deviceToken?: string) => Promise<void>
+  showPostLogin: boolean
+  finishPostLogin: () => void
   updateSessionProfile: (patch: Partial<Pick<StoredSession, 'namaLengkap' | 'requires2faSetup'>>) => Promise<void>
   logout: () => Promise<void>
   isOffline: boolean
@@ -49,6 +51,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeTab, setActiveTab] = useState<MainTab>('beranda')
   const [pendingApprovalCount, setPendingApprovalCount] = useState(0)
   const [isOffline, setIsOffline] = useState(false)
+  const [showPostLogin, setShowPostLogin] = useState(false)
 
   const tokenRef = useRef<string | null>(null)
   const companyRef = useRef<CompanyId>('nkp')
@@ -59,6 +62,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!tokenRef.current) return
     tokenRef.current = null
     setSession(null)
+    setShowPostLogin(false)
     setCompanyCtx(null)
     setPendingApprovalCount(0)
     await secureStorage.clearSession()
@@ -191,6 +195,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const completeLogin = useCallback(async (nextSession: StoredSession, deviceToken?: string) => {
     tokenRef.current = nextSession.token
     setSession(nextSession)
+    setShowPostLogin(true)
     setSessionNotice(null)
     setIsOffline(false)
     setActiveTab('beranda')
@@ -198,6 +203,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (deviceToken) {
       await secureStorage.saveDeviceToken(deviceToken)
     }
+  }, [])
+
+  const finishPostLogin = useCallback(() => {
+    setShowPostLogin(false)
   }, [])
 
   const updateSessionProfile = useCallback(
@@ -221,6 +230,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     tokenRef.current = null
     setSession(null)
+    setShowPostLogin(false)
     setCompanyCtx(null)
     setPendingApprovalCount(0)
     await secureStorage.clearSession()
@@ -262,6 +272,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       switchCompany,
       refreshCompanyContext,
       completeLogin,
+      showPostLogin,
+      finishPostLogin,
       updateSessionProfile,
       logout,
       isOffline,
@@ -290,6 +302,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       switchCompany,
       refreshCompanyContext,
       completeLogin,
+      showPostLogin,
+      finishPostLogin,
       updateSessionProfile,
       logout,
       isOffline,

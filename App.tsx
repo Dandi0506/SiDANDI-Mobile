@@ -6,6 +6,7 @@ import { AppProvider, useApp } from './src/context/AppContext.tsx'
 import { TopBar } from './src/components/TopBar.tsx'
 import { BottomTabBar } from './src/components/BottomTabBar.tsx'
 import { AppBootSkeleton } from './src/components/Skeleton.tsx'
+import { PostLoginTransition } from './src/components/PostLoginTransition.tsx'
 import { LoginScreen } from './src/screens/LoginScreen.tsx'
 import { BerandaScreen } from './src/screens/BerandaScreen.tsx'
 import { ArsipScreen } from './src/screens/ArsipScreen.tsx'
@@ -14,7 +15,7 @@ import { DirektoriScreen } from './src/screens/DirektoriScreen.tsx'
 import { ProfilScreen } from './src/screens/ProfilScreen.tsx'
 
 function RootNavigator() {
-  const { booting, session, theme, themeMode, activeTab } = useApp()
+  const { booting, session, showPostLogin, finishPostLogin, theme, themeMode, activeTab } = useApp()
 
   if (booting) {
     return (
@@ -41,6 +42,14 @@ function RootNavigator() {
             {activeTab === 'profil' && <ProfilScreen />}
           </View>
           <BottomTabBar />
+          {showPostLogin && (
+            <PostLoginTransition
+              session={session}
+              theme={theme}
+              durationMs={3500}
+              onComplete={finishPostLogin}
+            />
+          )}
         </View>
       )}
     </SafeAreaView>

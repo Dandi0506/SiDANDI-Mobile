@@ -203,7 +203,7 @@ export function LoginScreen() {
           </View>
         ) : null}
 
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <View style={styles.card}>
           {!needs2fa ? (
             <>
               <Text style={[styles.label, { color: theme.textMuted }]}>Nama Pengguna</Text>
@@ -216,11 +216,11 @@ export function LoginScreen() {
                 onSubmitEditing={() => passwordInputRef.current?.focus()}
                 placeholder="Masukkan nama pengguna"
                 placeholderTextColor={theme.textMuted}
-                style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+                style={[styles.input, { color: theme.text, borderBottomColor: theme.borderStrong }]}
               />
 
-              <Text style={[styles.label, { color: theme.textMuted }]}>Kata Sandi</Text>
-              <View style={[styles.passRow, { borderColor: theme.border, backgroundColor: theme.background }]}>
+              <Text style={[styles.label, { color: theme.textMuted, marginTop: 4 }]}>Kata Sandi</Text>
+              <View style={[styles.passRow, { borderBottomColor: theme.borderStrong }]}>
                 <TextInput
                   ref={passwordInputRef}
                   value={password}
@@ -251,7 +251,7 @@ export function LoginScreen() {
                 style={[
                   styles.input,
                   styles.otpInput,
-                  { color: theme.text, borderColor: theme.border, backgroundColor: theme.background },
+                  { color: theme.text, borderBottomColor: theme.borderStrong },
                 ]}
               />
               {allowTrustDevice && (
@@ -300,7 +300,7 @@ export function LoginScreen() {
         </TouchableOpacity>
 
         {showServerConfig && (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <View style={[styles.card, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, paddingTop: 14 }]}>
             <Text style={[styles.label, { color: theme.textMuted }]}>Alamat Server SiDANDI</Text>
             <TextInput
               value={serverUrlDraft}
@@ -312,7 +312,7 @@ export function LoginScreen() {
               onSubmitEditing={() => void handleSaveServerUrl()}
               placeholder="https://sidandi.onrender.com"
               placeholderTextColor={theme.textMuted}
-              style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+              style={[styles.input, { color: theme.text, borderBottomColor: theme.borderStrong }]}
             />
             {connStatus ? (
               <Text style={[styles.errText, { color: connStatus.ok ? theme.success : theme.danger }]}>
@@ -359,23 +359,30 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 12.5, opacity: 0.85 },
   alertBox: { padding: 11, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth },
   alertText: { fontSize: 12, lineHeight: 17 },
-  card: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 18, gap: 10 },
-  label: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.2 },
+  card: {
+    paddingVertical: 8,
+    gap: 12,
+  },
+  label: { fontSize: 12, fontWeight: '600', letterSpacing: 0.1 },
   input: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    borderWidth: 0,
+    borderBottomWidth: 1.5,
+    borderRadius: 0,
+    paddingHorizontal: 2,
     paddingVertical: 10,
-    fontSize: 14,
+    fontSize: 14.5,
+    backgroundColor: 'transparent',
   },
   passRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 8,
+    borderWidth: 0,
+    borderBottomWidth: 1.5,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
   },
-  passInput: { flex: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
-  eyeBtn: { paddingHorizontal: 12, paddingVertical: 10 },
+  passInput: { flex: 1, paddingHorizontal: 2, paddingVertical: 10, fontSize: 14.5 },
+  eyeBtn: { paddingHorizontal: 10, paddingVertical: 10 },
   totpTitle: { fontSize: 15, fontWeight: '600' },
   totpMsg: { fontSize: 12.5, lineHeight: 18 },
   otpInput: { textAlign: 'center', fontSize: 22, letterSpacing: 6, fontWeight: '700' },
