@@ -51,6 +51,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   companyRef.current = activeCompanyId
 
   const handleSessionExpired = useCallback(async () => {
+    if (!tokenRef.current) return
     tokenRef.current = null
     setSession(null)
     setCompanyCtx(null)
@@ -124,12 +125,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [booting, session?.token, refreshCompanyContext])
 
-  const setApiBaseUrl = useCallback(async (url: string) => {
-    const clean = url.trim().replace(/\/+$/, '')
-    if (!clean) return
-    setApiBaseUrlState(clean)
-    await secureStorage.saveApiBaseUrl(clean)
-  }, [])
+  const setApiBaseUrl = useCallback(
+    async (url: string) => {
+      const clean = url.trim().replace(/\/+$/, '')
+      if (!clean) return
+      if (clean !== apiBaseUrl) {
+        await secureStorage.clearDeviceToken()
+      }
+      setApiBaseUrlState(clean)
+      await secureStorage.saveApiBaseUrl(clean)
+    },
+    [apiBaseUrl]
+  )
 
   const completeLogin = useCallback(async (nextSession: StoredSession, deviceToken?: string) => {
     tokenRef.current = nextSession.token
@@ -157,13 +164,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const switchCompany = useCallback(
     async (nextCompanyId: CompanyId) => {
-      setActiveCompanyId(nextCompanyId)
-      companyRef.current = nextCompanyId
-      await secureStorage.saveCompanyId(nextCompanyId)
       await refreshCompanyContext(nextCompanyId)
     },
     [refreshCompanyContext]
   )
+
+  const clearSessionNotice = useCallback(() => setSessionNotice(null), [])
 
   const toggleTheme = useCallback(async () => {
     const next: ThemeMode = themeMode === 'dark' ? 'light' : 'dark'
@@ -176,37 +182,58 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const isDev = session?.role === 'dev'
   const theme = useMemo(() => getThemePalette(themeMode), [themeMode])
 
-  return (
-    <AppContext.Provider
-      value={{
-        booting,
-        apiBaseUrl,
-        setApiBaseUrl,
-        session,
-        sessionNotice,
-        clearSessionNotice: () => setSessionNotice(null),
-        companyCtx,
-        activeCompanyId,
-        effectiveRole,
-        canManage,
-        isDev,
-        switchCompany,
-        refreshCompanyContext,
-        completeLogin,
-        logout,
-        sdk,
-        themeMode,
-        theme,
-        toggleTheme,
-        activeTab,
-        setActiveTab,
-        pendingApprovalCount,
-        setPendingApprovalCount,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+  const value = useMemo<AppContextValue>(
+    () => ({
+      booting,
+      apiBaseUrl,
+      setApiBaseUrl,
+      session,
+      sessionNotice,
+      clearSessionNotice,
+      companyCtx,
+      activeCompanyId,
+      effectiveRole,
+      canManage,
+      isDev,
+      switchCompany,
+      refreshCompanyContext,
+      completeLogin,
+      logout,
+      sdk,
+      themeMode,
+      theme,
+      toggleTheme,
+      activeTab,
+      setActiveTab,
+      pendingApprovalCount,
+      setPendingApprovalCount,
+    }),
+    [
+      booting,
+      apiBaseUrl,
+      setApiBaseUrl,
+      session,
+      sessionNotice,
+      clearSessionNotice,
+      companyCtx,
+      activeCompanyId,
+      effectiveRole,
+      canManage,
+      isDev,
+      switchCompany,
+      refreshCompanyContext,
+      completeLogin,
+      logout,
+      sdk,
+      themeMode,
+      theme,
+      toggleTheme,
+      activeTab,
+      pendingApprovalCount,
+    ]
   )
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }
 
 export function useApp(): AppContextValue {

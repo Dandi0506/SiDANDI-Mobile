@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useApp } from '../context/AppContext.tsx'
 import type { EmployeeItem, ProjectItem } from '../index.ts'
@@ -13,38 +13,66 @@ export function DirektoriScreen() {
 
   const [employees, setEmployees] = useState<EmployeeItem[]>([])
   const [projects, setProjects] = useState<ProjectItem[]>([])
+  const reqIdRef = useRef(0)
 
-  const loadData = useCallback(async () => {
-    setRefreshing(true)
-    setError('')
-    try {
-      if (subTab === 'pegawai') {
-        const res = await sdk.directory.listEmployees({ q: query, companyId: activeCompanyId })
-        setEmployees(res.employees)
-      } else {
-        const res = await sdk.directory.listProjects(activeCompanyId)
-        const q = query.trim().toLowerCase()
-        setProjects(
-          q
-            ? res.projects.filter(
-                (p) =>
-                  p.nama.toLowerCase().includes(q) ||
-                  p.kode.toLowerCase().includes(q) ||
-                  p.pic.toLowerCase().includes(q)
-              )
-            : res.projects
-        )
+  const loadData = useCallback(
+    async (searchQuery?: string) => {
+      const reqId = ++reqIdRef.current
+      setRefreshing(true)
+      setError('')
+      try {
+        if (subTab === 'pegawai') {
+          const res = await sdk.directory.listEmployees({
+            q: searchQuery ?? '',
+            companyId: activeCompanyId,
+          })
+          if (reqId === reqIdRef.current) {
+            setEmployees(res.employees)
+          }
+        } else {
+          const res = await sdk.directory.listProjects(activeCompanyId)
+          if (reqId === reqIdRef.current) {
+            setProjects(res.projects)
+          }
+        }
+      } catch (err) {
+        if (reqId === reqIdRef.current) {
+          setError(err instanceof Error ? err.message : 'Gagal memuat direktori.')
+        }
+      } finally {
+        if (reqId === reqIdRef.current) {
+          setRefreshing(false)
+        }
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat direktori.')
-    } finally {
-      setRefreshing(false)
-    }
-  }, [sdk, subTab, query, activeCompanyId])
+    },
+    [sdk, subTab, activeCompanyId]
+  )
 
   useEffect(() => {
-    void loadData()
-  }, [loadData])
+    if (subTab === 'pegawai') {
+      const timer = setTimeout(() => {
+        void loadData(query)
+      }, 280)
+      return () => clearTimeout(timer)
+    }
+  }, [subTab, query, loadData])
+
+  useEffect(() => {
+    if (subTab === 'proyek') {
+      void loadData()
+    }
+  }, [subTab, loadData])
+
+  const filteredProjects = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return projects
+    return projects.filter(
+      (p) =>
+        p.nama.toLowerCase().includes(q) ||
+        p.kode.toLowerCase().includes(q) ||
+        p.pic.toLowerCase().includes(q)
+    )
+  }, [projects, query])
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -71,7 +99,7 @@ export function DirektoriScreen() {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          onSubmitEditing={() => void loadData()}
+          onSubmitEditing={() => void loadData(query)}
           returnKeyType="search"
           placeholder={subTab === 'pegawai' ? 'Cari nama, jabatan, atau SKK...' : 'Cari kode, nama proyek, atau PIC...'}
           placeholderTextColor={theme.textMuted}
@@ -81,7 +109,7 @@ export function DirektoriScreen() {
 
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadData()} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadData(query)} />}
       >
         {error ? <Text style={{ color: theme.danger, fontSize: 12.5 }}>{error}</Text> : null}
 
@@ -123,30 +151,38 @@ export function DirektoriScreen() {
               </View>
             ))
           )
-        ) : projects.length === 0 && !refreshing ? (
+        ) : filteredProjects.length === 0 && !refreshing ? (
           <Text style={[styles.empty, { color: theme.textMuted }]}>Tidak ada data proyek ditemukan.</Text>
         ) : (
-          projects.map((p) => (
-            <View key={p.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={2}>
-                  {p.kode} — {p.nama}
+          filteredProjects.map((p) => {
+            const clampedProgress = Math.min(100, Math.max(0, Math.round(Number(p.progres) || 0)))
+            return (
+              <View key={p.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={2}>
+                    {p.kode} — {p.nama}
+                  </Text>
+                  <View style={[styles.badge, { backgroundColor: theme.badgeBg }]}>
+                    <Text style={[styles.badgeText, { color: theme.textMuted }]}>{p.status}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.muted, { color: theme.textMuted }]}>
+                  PIC: {p.pic} · {p.periode}
                 </Text>
-                <View style={[styles.badge, { backgroundColor: theme.badgeBg }]}>
-                  <Text style={[styles.badgeText, { color: theme.textMuted }]}>{p.status}</Text>
+                <View style={styles.progressRow}>
+                  <View style={[styles.progressTrack, { backgroundColor: theme.background }]}>
+                    <View
+                      style={[
+                        styles.progressFill,
+                        { backgroundColor: theme.primary, width: `${clampedProgress}%` },
+                      ]}
+                    />
+                  </View>
+                  <Text style={[styles.progressLabel, { color: theme.text }]}>{clampedProgress}%</Text>
                 </View>
               </View>
-              <Text style={[styles.muted, { color: theme.textMuted }]}>
-                PIC: {p.pic} · {p.periode}
-              </Text>
-              <View style={styles.progressRow}>
-                <View style={[styles.progressTrack, { backgroundColor: theme.background }]}>
-                  <View style={[styles.progressFill, { backgroundColor: theme.primary, width: `${p.progres}%` }]} />
-                </View>
-                <Text style={[styles.progressLabel, { color: theme.text }]}>{p.progres}%</Text>
-              </View>
-            </View>
-          ))
+            )
+          })
         )}
       </ScrollView>
     </View>

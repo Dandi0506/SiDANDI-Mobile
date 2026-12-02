@@ -8,6 +8,7 @@ export function BerandaScreen() {
   const {
     theme,
     sdk,
+    companyCtx,
     activeCompanyId,
     effectiveRole,
     canManage,
@@ -42,9 +43,16 @@ export function BerandaScreen() {
       )
       const pendingMyArchive = docs.filter((d) => d.myRequest?.status === 'pending').length
       const pendingJit = isDev ? elevations.filter((e) => e.status === 'pending').length : 0
-      const pendingKso = canManage ? kso.loans.filter((l) => l.status === 'pending').length : 0
+      const pendingKso = canManage
+        ? kso.loans.filter((l) => {
+            if (l.status !== 'pending') return false
+            if (isDev) return true
+            const ownerMem = companyCtx?.memberships.find((m) => m.companyId === l.ownerCompanyId)
+            return ownerMem?.effectiveRole === 'admin' || ownerMem?.effectiveRole === 'dev'
+          }).length
+        : 0
 
-      const inboxCount = canManage ? pendingArchiveIncoming + pendingJit + pendingKso : 0
+      const inboxCount = pendingArchiveIncoming + pendingJit + pendingKso
       setPendingTotal(inboxCount)
       setPendingApprovalCount(inboxCount)
       setMyPendingReqs(pendingMyArchive + elevations.filter((e) => e.status === 'pending').length)
@@ -53,7 +61,7 @@ export function BerandaScreen() {
     } finally {
       setRefreshing(false)
     }
-  }, [sdk, activeCompanyId, canManage, isDev, setPendingApprovalCount])
+  }, [sdk, companyCtx, activeCompanyId, canManage, isDev, setPendingApprovalCount])
 
   useEffect(() => {
     void loadSummary()
@@ -87,15 +95,20 @@ export function BerandaScreen() {
           style={[styles.kpiCard, { backgroundColor: theme.card, borderColor: theme.border }]}
         >
           <Text style={[styles.kpiLabel, { color: theme.textMuted }]}>
-            {canManage ? 'Perlu Approval' : 'Pengajuan Saya'}
+            {canManage || pendingTotal > 0 ? 'Perlu Approval' : 'Pengajuan Saya'}
           </Text>
           <Text
             style={[
               styles.kpiVal,
-              { color: (canManage ? pendingTotal : myPendingReqs) > 0 ? theme.warning : theme.text },
+              {
+                color:
+                  (canManage || pendingTotal > 0 ? pendingTotal : myPendingReqs) > 0
+                    ? theme.warning
+                    : theme.text,
+              },
             ]}
           >
-            {canManage ? pendingTotal : myPendingReqs}
+            {canManage || pendingTotal > 0 ? pendingTotal : myPendingReqs}
           </Text>
         </TouchableOpacity>
       </View>

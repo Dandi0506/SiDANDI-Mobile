@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -37,6 +37,12 @@ export function LoginScreen() {
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    setServerUrlDraft(apiBaseUrl)
+  }, [apiBaseUrl])
+
+  const isInsecureHttp = /^http:\/\//i.test(apiBaseUrl)
 
   async function handleSubmit() {
     setError('')
@@ -80,7 +86,10 @@ export function LoginScreen() {
           },
           res.deviceToken
         )
+        return
       }
+
+      setError('Respons login dari server tidak valid. Silakan coba lagi.')
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message)
@@ -122,6 +131,14 @@ export function LoginScreen() {
         {sessionNotice ? (
           <View style={[styles.alertBox, { borderColor: theme.warning, backgroundColor: theme.card }]}>
             <Text style={[styles.alertText, { color: theme.warning }]}>{sessionNotice}</Text>
+          </View>
+        ) : null}
+
+        {isInsecureHttp ? (
+          <View style={[styles.alertBox, { borderColor: theme.warning, backgroundColor: theme.card }]}>
+            <Text style={[styles.alertText, { color: theme.warning }]}>
+              Peringatan: Alamat server memakai HTTP (tidak terenkripsi). Gunakan HTTPS untuk produksi.
+            </Text>
           </View>
         ) : null}
 

@@ -19,7 +19,11 @@ async function safeGet(key: string): Promise<string | null> {
 
 async function safeSet(key: string, value: string): Promise<void> {
   try {
-    await SecureStore.setItemAsync(key, value)
+    const options =
+      SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY !== undefined
+        ? { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
+        : undefined
+    await SecureStore.setItemAsync(key, value, options)
   } catch {
     // Abaikan bila platform tidak mendukung SecureStore
   }

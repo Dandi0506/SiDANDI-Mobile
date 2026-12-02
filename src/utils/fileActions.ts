@@ -23,6 +23,29 @@ function sanitizeFileName(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'dokumen'
 }
 
+export async function shareCachedFileIfExists(params: {
+  cacheKey: string
+  extension: string
+  mimeType: string
+  dialogTitle: string
+}): Promise<string | null> {
+  const dir = FileSystem.cacheDirectory
+  if (!dir) return null
+  const safeName = `${sanitizeFileName(params.cacheKey)}.${params.extension.replace(/^\./, '')}`
+  const targetUri = `${dir}${safeName}`
+  const info = await FileSystem.getInfoAsync(targetUri)
+  if (!info.exists) return null
+
+  const canShare = await Sharing.isAvailableAsync()
+  if (canShare) {
+    await Sharing.shareAsync(targetUri, {
+      mimeType: params.mimeType,
+      dialogTitle: params.dialogTitle,
+    })
+  }
+  return targetUri
+}
+
 export async function saveAndShareBinaryFile(params: {
   buffer: ArrayBuffer
   fileName: string
@@ -57,10 +80,10 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
-export function formatDateTimeShort(raw?: string | null): string {
-  if (!raw) return '-'
+export function formatDateTimeShort(raw?: string | number | null): string {
+  if (raw === null || raw === undefined || raw === '') return '-'
   const d = new Date(raw)
-  if (Number.isNaN(d.getTime())) return raw
+  if (Number.isNaN(d.getTime())) return String(raw)
   return new Intl.DateTimeFormat('id-ID', {
     day: '2-digit',
     month: 'short',

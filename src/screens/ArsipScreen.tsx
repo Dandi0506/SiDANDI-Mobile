@@ -1,8 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,7 +16,12 @@ import {
 } from 'react-native'
 import { useApp } from '../context/AppContext.tsx'
 import type { ArchiveDocumentItem } from '../index.ts'
-import { formatBytes, formatDateTimeShort, saveAndShareBinaryFile } from '../utils/fileActions.ts'
+import {
+  formatBytes,
+  formatDateTimeShort,
+  saveAndShareBinaryFile,
+  shareCachedFileIfExists,
+} from '../utils/fileActions.ts'
 
 const DOC_FILTERS = ['Semua', 'Referensi', 'CV', 'PQ', 'Invoice', 'Umum', 'Milik Saya'] as const
 
@@ -30,8 +37,15 @@ export function ArsipScreen() {
   const [selectedDoc, setSelectedDoc] = useState<ArchiveDocumentItem | null>(null)
   const [requestNote, setRequestNote] = useState('')
   const [busyAction, setBusyAction] = useState<'preview' | 'download' | 'request' | null>(null)
+  const reqIdRef = useRef(0)
+
+  const closeDocModal = useCallback(() => {
+    setSelectedDoc(null)
+    setRequestNote('')
+  }, [])
 
   const loadArchive = useCallback(async () => {
+    const reqId = ++reqIdRef.current
     setRefreshing(true)
     setError('')
     try {
@@ -41,27 +55,46 @@ export function ArsipScreen() {
         mineOnly: filter === 'Milik Saya',
         companyId: activeCompanyId,
       })
-      setItems(list)
+      if (reqId === reqIdRef.current) {
+        setItems(list)
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat arsip dokumen.')
+      if (reqId === reqIdRef.current) {
+        setError(err instanceof Error ? err.message : 'Gagal memuat arsip dokumen.')
+      }
     } finally {
-      setRefreshing(false)
+      if (reqId === reqIdRef.current) {
+        setRefreshing(false)
+      }
     }
   }, [sdk, query, filter, activeCompanyId])
 
   useEffect(() => {
-    void loadArchive()
+    const timer = setTimeout(() => {
+      void loadArchive()
+    }, 280)
+    return () => clearTimeout(timer)
   }, [loadArchive])
 
   async function handlePreviewPdf(doc: ArchiveDocumentItem) {
     setBusyAction('preview')
     try {
+      const cacheKey = `preview_${doc.id}_${doc.updatedAt}`
+      const dialogTitle = `Pratinjau PDF — ${doc.title}`
+      const cached = await shareCachedFileIfExists({
+        cacheKey,
+        extension: 'pdf',
+        mimeType: 'application/pdf',
+        dialogTitle,
+      })
+      if (cached) return
+
       const res = await sdk.archive.getPreviewPdf(doc.id)
       await saveAndShareBinaryFile({
         buffer: res.buffer,
-        fileName: `${doc.title || doc.id}.pdf`,
+        fileName: `${cacheKey}.pdf`,
         mimeType: 'application/pdf',
-        dialogTitle: `Pratinjau PDF — ${doc.title}`,
+        dialogTitle,
       })
     } catch (err) {
       Alert.alert('Gagal Pratinjau PDF', err instanceof Error ? err.message : 'Terjadi kesalahan.')
@@ -152,7 +185,10 @@ export function ArsipScreen() {
           items.map((doc) => (
             <TouchableOpacity
               key={doc.id}
-              onPress={() => setSelectedDoc(doc)}
+              onPress={() => {
+                setRequestNote('')
+                setSelectedDoc(doc)
+              }}
               style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
             >
               <View style={styles.rowBetween}>
@@ -189,13 +225,17 @@ export function ArsipScreen() {
         visible={Boolean(selectedDoc)}
         transparent
         animationType="slide"
-        onRequestClose={() => setSelectedDoc(null)}
+        onRequestClose={closeDocModal}
       >
-        <Pressable style={styles.backdrop} onPress={() => setSelectedDoc(null)}>
-          <Pressable
-            onPress={() => {}}
-            style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}
-          >
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <Pressable style={styles.backdrop} onPress={closeDocModal}>
+            <Pressable
+              onPress={() => {}}
+              style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}
+            >
             {selectedDoc && (
               <>
                 <Text style={[styles.sheetMeta, { color: theme.textMuted }]}>
@@ -268,8 +308,9 @@ export function ArsipScreen() {
                 )}
               </>
             )}
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   )

@@ -63,7 +63,10 @@ export function TopBar() {
 
       <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setPickerOpen(false)}>
-          <View style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Pressable
+            onPress={() => {}}
+            style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}
+          >
             <Text style={[styles.sheetTitle, { color: theme.text }]}>Pilih Perusahaan Aktif</Text>
             {memberships.map((m) => {
               const selected = m.companyId === activeCompanyId
@@ -94,7 +97,7 @@ export function TopBar() {
                 </TouchableOpacity>
               )
             })}
-          </View>
+          </Pressable>
         </Pressable>
       </Modal>
     </View>

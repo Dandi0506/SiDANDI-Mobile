@@ -18,7 +18,16 @@ interface FlattenedArchiveReq {
 }
 
 export function ApprovalScreen() {
-  const { theme, sdk, activeCompanyId, canManage, isDev, setActiveTab, setPendingApprovalCount } = useApp()
+  const {
+    theme,
+    sdk,
+    companyCtx,
+    activeCompanyId,
+    canManage,
+    isDev,
+    setActiveTab,
+    setPendingApprovalCount,
+  } = useApp()
 
   const availableTabs: SubTab[] = isDev ? ['arsip', 'jit', 'kso'] : ['arsip', 'kso']
   const [subTab, setSubTab] = useState<SubTab>('arsip')
@@ -30,6 +39,30 @@ export function ApprovalScreen() {
   const [myDocs, setMyDocs] = useState<ArchiveDocumentItem[]>([])
   const [elevations, setElevations] = useState<ElevationItem[]>([])
   const [ksoLoans, setKsoLoans] = useState<KsoLoanItem[]>([])
+
+  useEffect(() => {
+    if (!isDev && subTab === 'jit') {
+      setSubTab('arsip')
+    }
+  }, [isDev, subTab])
+
+  const canApproveKsoLoan = useCallback(
+    (loan: KsoLoanItem) => {
+      if (isDev) return true
+      const ownerMem = companyCtx?.memberships.find((m) => m.companyId === loan.ownerCompanyId)
+      return ownerMem?.effectiveRole === 'admin' || ownerMem?.effectiveRole === 'dev'
+    },
+    [companyCtx, isDev]
+  )
+
+  const canReturnKsoLoan = useCallback(
+    (loan: KsoLoanItem) => {
+      if (canApproveKsoLoan(loan)) return true
+      const borrowerMem = companyCtx?.memberships.find((m) => m.companyId === loan.borrowerCompanyId)
+      return borrowerMem?.effectiveRole === 'admin' || borrowerMem?.effectiveRole === 'dev'
+    },
+    [canApproveKsoLoan, companyCtx]
+  )
 
   const loadData = useCallback(async () => {
     setRefreshing(true)
@@ -62,16 +95,16 @@ export function ApprovalScreen() {
       setKsoLoans(ksoRes.loans)
 
       const pendingTotal =
-        (canManage ? flat.filter((r) => r.status === 'pending').length : 0) +
+        flat.filter((r) => r.status === 'pending').length +
         (isDev ? elList.filter((e) => e.status === 'pending').length : 0) +
-        (canManage ? ksoRes.loans.filter((l) => l.status === 'pending').length : 0)
+        (canManage ? ksoRes.loans.filter((l) => l.status === 'pending' && canApproveKsoLoan(l)).length : 0)
       setPendingApprovalCount(pendingTotal)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data approval.')
     } finally {
       setRefreshing(false)
     }
-  }, [sdk, activeCompanyId, canManage, isDev, setPendingApprovalCount])
+  }, [sdk, activeCompanyId, canManage, isDev, canApproveKsoLoan, setPendingApprovalCount])
 
   useEffect(() => {
     void loadData()
@@ -124,6 +157,43 @@ export function ApprovalScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadData()} />}
       >
+        {error ? <Text style={{ color: theme.danger, fontSize: 12.5 }}>{error}</Text> : null}
+
+        {archiveReqs.length > 0 && (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.title, { color: theme.text }]}>Permintaan Masuk untuk Dokumen Saya</Text>
+            {archiveReqs.map((r) => (
+              <View key={r.requestId} style={[styles.subCard, { borderColor: theme.border }]}>
+                <Text style={[styles.itemTitle, { color: theme.text }]}>{r.docTitle}</Text>
+                <Text style={[styles.muted, { color: theme.textMuted }]}>
+                  Pemohon: {r.requesterName} ({r.requesterRole.toUpperCase()}) · {formatDateTimeShort(r.createdAt)}
+                </Text>
+                {r.note ? <Text style={[styles.muted, { color: theme.text }]}>Catatan: "{r.note}"</Text> : null}
+                {r.status === 'pending' ? (
+                  <View style={styles.btnRow}>
+                    <TouchableOpacity
+                      disabled={busyId === r.requestId}
+                      onPress={() => void handleArchiveAction(r.requestId, 'approved')}
+                      style={[styles.okBtn, { backgroundColor: theme.success }]}
+                    >
+                      <Text style={styles.okBtnText}>Setujui</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      disabled={busyId === r.requestId}
+                      onPress={() => void handleArchiveAction(r.requestId, 'rejected')}
+                      style={[styles.outlineBtn, { borderColor: theme.border }]}
+                    >
+                      <Text style={[styles.outlineText, { color: theme.text }]}>Tolak</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <Text style={[styles.statusTag, { color: theme.textMuted }]}>{r.status.toUpperCase()}</Text>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
+
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.title, { color: theme.text }]}>Permintaan Akses Arsip Saya</Text>
           {myDocs.length === 0 ? (
@@ -305,23 +375,29 @@ export function ApprovalScreen() {
                   Proyek: {l.projectName} · Diminta oleh @{l.requestedBy}
                 </Text>
                 {l.status === 'pending' ? (
-                  <View style={styles.btnRow}>
-                    <TouchableOpacity
-                      disabled={busyId === l.id}
-                      onPress={() => void handleKsoAction(l.id, 'approve')}
-                      style={[styles.okBtn, { backgroundColor: theme.success }]}
-                    >
-                      <Text style={styles.okBtnText}>Setujui KSO</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      disabled={busyId === l.id}
-                      onPress={() => void handleKsoAction(l.id, 'reject')}
-                      style={[styles.outlineBtn, { borderColor: theme.border }]}
-                    >
-                      <Text style={[styles.outlineText, { color: theme.text }]}>Tolak</Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : l.status === 'approved' ? (
+                  canApproveKsoLoan(l) ? (
+                    <View style={styles.btnRow}>
+                      <TouchableOpacity
+                        disabled={busyId === l.id}
+                        onPress={() => void handleKsoAction(l.id, 'approve')}
+                        style={[styles.okBtn, { backgroundColor: theme.success }]}
+                      >
+                        <Text style={styles.okBtnText}>Setujui KSO</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        disabled={busyId === l.id}
+                        onPress={() => void handleKsoAction(l.id, 'reject')}
+                        style={[styles.outlineBtn, { borderColor: theme.border }]}
+                      >
+                        <Text style={[styles.outlineText, { color: theme.text }]}>Tolak</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <Text style={[styles.statusTag, { color: theme.warning }]}>
+                      MENUNGGU ACC ADMIN {l.ownerCode}
+                    </Text>
+                  )
+                ) : l.status === 'approved' && canReturnKsoLoan(l) ? (
                   <TouchableOpacity
                     disabled={busyId === l.id}
                     onPress={() => void handleKsoAction(l.id, 'return')}

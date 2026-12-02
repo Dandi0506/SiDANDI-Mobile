@@ -35,15 +35,16 @@ export function createProfileService(client: SiDandiApiClient) {
         ok: boolean
         enabled: boolean
         enabledAt?: string | null
-        rolePolicy: User2faStatus['rolePolicy']
+        policy?: User2faStatus['rolePolicy']
+        rolePolicy?: User2faStatus['rolePolicy']
         trustDays: number
         trustedDevices?: User2faStatus['trustedDevices']
       }>('/api/profile/2fa', { method: 'GET' })
       return {
         enabled: Boolean(data.enabled),
         enabledAt: data.enabledAt ?? null,
-        rolePolicy: data.rolePolicy,
-        trustDays: data.trustDays,
+        rolePolicy: data.policy ?? data.rolePolicy ?? 'off',
+        trustDays: Number(data.trustDays ?? 30),
         trustedDevices: Array.isArray(data.trustedDevices) ? data.trustedDevices : [],
       }
     },
@@ -61,16 +62,15 @@ export function createProfileService(client: SiDandiApiClient) {
       })
     },
 
-    async disable2fa(password: string): Promise<void> {
+    async disable2fa(currentPassword: string): Promise<void> {
       await client.requestJson<{ ok: boolean }>('/api/profile/2fa/disable', {
         method: 'POST',
-        body: { password },
+        body: { currentPassword },
       })
     },
 
-    async revokeTrustedDevices(deviceId?: string): Promise<void> {
-      const suffix = deviceId ? `?id=${encodeURIComponent(deviceId)}` : ''
-      await client.requestJson<{ ok: boolean }>(`/api/profile/trusted-devices${suffix}`, {
+    async revokeTrustedDevices(): Promise<void> {
+      await client.requestJson<{ ok: boolean }>('/api/profile/trusted-devices', {
         method: 'DELETE',
       })
     },

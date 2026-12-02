@@ -13,6 +13,7 @@ import {
 import { useApp } from '../context/AppContext.tsx'
 import type { OnlineUserItem, User2faStatus } from '../index.ts'
 import { JIT_PRESET_MINUTES } from '../config/env.ts'
+import { secureStorage } from '../storage/secureStorage.ts'
 import { formatDateTimeShort } from '../utils/fileActions.ts'
 
 export function ProfilScreen() {
@@ -84,6 +85,7 @@ export function ProfilScreen() {
   async function handleRevokeAllDevices() {
     try {
       await sdk.profile.revokeTrustedDevices()
+      await secureStorage.clearDeviceToken()
       Alert.alert('Berhasil', 'Seluruh perangkat terpercaya telah dicabut.')
       void loadData()
     } catch (err) {
@@ -122,6 +124,11 @@ export function ProfilScreen() {
             {twoFa?.enabled ? 'Aktif' : 'Belum Aktif'}
           </Text>
         </View>
+        {session?.requires2faSetup && !twoFa?.enabled ? (
+          <Text style={[styles.muted, { color: theme.warning }]}>
+            Kebijakan role Anda mewajibkan 2FA. Silakan aktifkan 2FA TOTP melalui menu Profil di SiDANDI Web.
+          </Text>
+        ) : null}
         <View style={styles.rowBetween}>
           <Text style={[styles.muted, { color: theme.textMuted }]}>Perangkat Terpercaya</Text>
           <Text style={[styles.muted, { color: theme.text }]}>
@@ -194,7 +201,7 @@ export function ProfilScreen() {
           ) : (
             onlineUsers.map((u) => (
               <Text key={u.id} style={[styles.muted, { color: theme.textMuted }]}>
-                ● {u.username} ({String(u.role).toUpperCase()}) · #{u.page} · {formatDateTimeShort(new Date(u.lastSeen).toISOString())}
+                ● {u.username} ({String(u.role).toUpperCase()}) · #{u.page} · {formatDateTimeShort(u.lastSeen)}
               </Text>
             ))
           )}

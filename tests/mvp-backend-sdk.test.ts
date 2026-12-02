@@ -144,4 +144,40 @@ describe('SiDANDI Mobile MVP Backend SDK', () => {
     assert.equal(res.contentType, 'application/pdf')
     assert.equal(res.buffer.byteLength, 4)
   })
+
+  it('menyelaraskan kontrak 2FA (policy & currentPassword) dengan backend SiDANDI Web', async () => {
+    const calls: Array<{ url: string; method: string; body: Record<string, unknown> | null }> = []
+    const sdk = createSiDandiMobileSdk({
+      baseUrl: 'https://sidandi.example.com',
+      getToken: () => 'sd_user',
+      fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+        const urlStr = String(url)
+        const method = String(init?.method || 'GET')
+        const body = init?.body ? JSON.parse(String(init.body)) : null
+        calls.push({ url: urlStr, method, body })
+
+        if (urlStr.endsWith('/api/profile/2fa') && method === 'GET') {
+          return jsonResponse({
+            ok: true,
+            enabled: true,
+            enabledAt: '2026-12-01T10:00:00.000Z',
+            policy: 'new_device',
+            trustDays: 30,
+            trustedDevices: [],
+          })
+        }
+        return jsonResponse({ ok: true, enabled: false })
+      }) as typeof fetch,
+    })
+
+    const status = await sdk.profile.get2faStatus()
+    assert.equal(status.enabled, true)
+    assert.equal(status.rolePolicy, 'new_device')
+    assert.equal(status.trustDays, 30)
+
+    await sdk.profile.disable2fa('rahasia123')
+    assert.equal(calls.length, 2)
+    assert.equal(calls[1].url, 'https://sidandi.example.com/api/profile/2fa/disable')
+    assert.deepEqual(calls[1].body, { currentPassword: 'rahasia123' })
+  })
 })
