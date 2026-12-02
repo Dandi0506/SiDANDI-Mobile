@@ -193,7 +193,12 @@ export function LoginScreen() {
                   <Text style={[styles.trustText, { color: theme.text }]}>
                     Percayai perangkat ini ({trustDays} hari)
                   </Text>
-                  <Switch value={trustDevice} onValueChange={setTrustDevice} />
+                  <Switch
+                    value={trustDevice}
+                    onValueChange={setTrustDevice}
+                    trackColor={{ false: theme.borderStrong, true: theme.primary }}
+                    thumbColor={trustDevice ? theme.primaryText : theme.text}
+                  />
                 </View>
               )}
               <TouchableOpacity

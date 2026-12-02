@@ -112,7 +112,12 @@ export function ProfilScreen() {
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <View style={styles.rowBetween}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Tema Gelap</Text>
-          <Switch value={themeMode === 'dark'} onValueChange={() => void toggleTheme()} />
+          <Switch
+            value={themeMode === 'dark'}
+            onValueChange={() => void toggleTheme()}
+            trackColor={{ false: theme.borderStrong, true: theme.primary }}
+            thumbColor={themeMode === 'dark' ? theme.primaryText : theme.text}
+          />
         </View>
       </View>
 

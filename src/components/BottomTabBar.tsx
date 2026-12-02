@@ -36,7 +36,7 @@ export function BottomTabBar() {
               <Ionicons name={active ? tab.activeIcon : tab.icon} size={21} color={color} />
               {tab.id === 'approval' && pendingApprovalCount > 0 && (
                 <View style={[styles.badge, { backgroundColor: theme.danger }]}>
-                  <Text style={styles.badgeText}>
+                  <Text style={[styles.badgeText, { color: theme.primaryText }]}>
                     {pendingApprovalCount > 99 ? '99+' : pendingApprovalCount}
                   </Text>
                 </View>

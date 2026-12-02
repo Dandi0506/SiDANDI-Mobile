@@ -176,7 +176,7 @@ export function ApprovalScreen() {
                       onPress={() => void handleArchiveAction(r.requestId, 'approved')}
                       style={[styles.okBtn, { backgroundColor: theme.success }]}
                     >
-                      <Text style={styles.okBtnText}>Setujui</Text>
+                      <Text style={[styles.okBtnText, { color: theme.primaryText }]}>Setujui</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       disabled={busyId === r.requestId}
@@ -293,7 +293,7 @@ export function ApprovalScreen() {
                       onPress={() => void handleArchiveAction(r.requestId, 'approved')}
                       style={[styles.okBtn, { backgroundColor: theme.success }]}
                     >
-                      <Text style={styles.okBtnText}>Setujui</Text>
+                      <Text style={[styles.okBtnText, { color: theme.primaryText }]}>Setujui</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       disabled={busyId === r.requestId}
@@ -335,7 +335,9 @@ export function ApprovalScreen() {
                       onPress={() => void handleJitAction(e, 'approve')}
                       style={[styles.okBtn, { backgroundColor: theme.success }]}
                     >
-                      <Text style={styles.okBtnText}>ACC ({formatMinutesId(e.requestedMinutes)})</Text>
+                      <Text style={[styles.okBtnText, { color: theme.primaryText }]}>
+                        ACC ({formatMinutesId(e.requestedMinutes)})
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       disabled={busyId === e.id}
@@ -382,7 +384,7 @@ export function ApprovalScreen() {
                         onPress={() => void handleKsoAction(l.id, 'approve')}
                         style={[styles.okBtn, { backgroundColor: theme.success }]}
                       >
-                        <Text style={styles.okBtnText}>Setujui KSO</Text>
+                        <Text style={[styles.okBtnText, { color: theme.primaryText }]}>Setujui KSO</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         disabled={busyId === l.id}
