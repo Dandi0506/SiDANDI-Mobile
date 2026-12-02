@@ -197,11 +197,13 @@ export interface ProjectItem {
 export interface OnlineUserItem {
   id: string
   username: string
+  namaLengkap?: string
   role: UserRole | string
-  ip: string
+  online?: boolean
+  ip?: string
   page: string
-  loginAt: number
-  lastSeen: number
+  loginAt: number | null
+  lastSeen: number | null
 }
 
 export interface RegisteredAccountItem {

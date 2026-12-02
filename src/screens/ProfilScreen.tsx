@@ -98,14 +98,23 @@ export function ProfilScreen() {
     }
 
     for (const [key, live] of onlineByUsername.entries()) {
-      if (!merged.has(key)) {
+      const isOnline = live.online !== false
+      const prev = merged.get(key)
+      if (!prev) {
         merged.set(key, {
           username: live.username,
-          namaLengkap: live.username,
+          namaLengkap: live.namaLengkap || live.username,
           role: String(live.role || 'user'),
-          isOnline: true,
-          page: live.page,
-          lastSeen: live.lastSeen,
+          isOnline,
+          page: isOnline ? live.page : undefined,
+          lastSeen: isOnline ? (live.lastSeen ?? undefined) : undefined,
+        })
+      } else {
+        merged.set(key, {
+          ...prev,
+          isOnline,
+          page: isOnline ? live.page : undefined,
+          lastSeen: isOnline ? (live.lastSeen ?? undefined) : undefined,
         })
       }
     }
