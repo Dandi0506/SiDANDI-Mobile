@@ -1,11 +1,64 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useApp } from '../context/AppContext.tsx'
+import { CardListSkeleton } from '../components/Skeleton.tsx'
+import { SortBar, type SortOption } from '../components/SortBar.tsx'
 import type { ArchiveDocumentItem, ElevationItem, KsoLoanItem } from '../index.ts'
 import { formatMinutesId } from '../config/env.ts'
 import { formatDateTimeShort } from '../utils/fileActions.ts'
 
 type SubTab = 'arsip' | 'jit' | 'kso'
+
+const SUBTAB_LABELS: Record<SubTab, string> = {
+  arsip: 'Arsip',
+  jit: 'Admin Sementara',
+  kso: 'KSO',
+}
+
+function formatStatusId(status?: string | null): string {
+  switch ((status || '').toLowerCase()) {
+    case 'pending':
+      return 'Menunggu'
+    case 'approved':
+      return 'Disetujui'
+    case 'rejected':
+      return 'Ditolak'
+    case 'revoked':
+      return 'Dicabut'
+    case 'returned':
+      return 'Dikembalikan'
+    default:
+      return status ? status.toUpperCase() : '-'
+  }
+}
+
+type ApprovalSort = 'pending_first' | 'newest' | 'oldest'
+
+const APPROVAL_SORT_OPTIONS: readonly SortOption<ApprovalSort>[] = [
+  { value: 'pending_first', label: 'Menunggu Dulu' },
+  { value: 'newest', label: 'Terbaru' },
+  { value: 'oldest', label: 'Terlama' },
+]
+
+function sortApprovalList<T extends { status: string; createdAt: string }>(
+  list: T[],
+  sortBy: ApprovalSort
+): T[] {
+  const copy = [...list]
+  copy.sort((a, b) => {
+    if (sortBy === 'pending_first') {
+      const aP = a.status === 'pending' ? 0 : 1
+      const bP = b.status === 'pending' ? 0 : 1
+      if (aP !== bP) return aP - bP
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+    }
+    if (sortBy === 'oldest') {
+      return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+    }
+    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  })
+  return copy
+}
 
 interface FlattenedArchiveReq {
   requestId: string
@@ -31,6 +84,7 @@ export function ApprovalScreen() {
 
   const availableTabs: SubTab[] = isDev ? ['arsip', 'jit', 'kso'] : ['arsip', 'kso']
   const [subTab, setSubTab] = useState<SubTab>('arsip')
+  const [sortBy, setSortBy] = useState<ApprovalSort>('pending_first')
   const [refreshing, setRefreshing] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -100,7 +154,7 @@ export function ApprovalScreen() {
         (canManage ? ksoRes.loans.filter((l) => l.status === 'pending' && canApproveKsoLoan(l)).length : 0)
       setPendingApprovalCount(pendingTotal)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat data approval.')
+      setError(err instanceof Error ? err.message : 'Gagal memuat data persetujuan.')
     } finally {
       setRefreshing(false)
     }
@@ -132,7 +186,7 @@ export function ApprovalScreen() {
       })
       await loadData()
     } catch (err) {
-      Alert.alert('Gagal', err instanceof Error ? err.message : 'Tidak dapat memproses JIT.')
+      Alert.alert('Gagal', err instanceof Error ? err.message : 'Tidak dapat memproses pengajuan Admin Sementara.')
     } finally {
       setBusyId(null)
     }
@@ -150,12 +204,27 @@ export function ApprovalScreen() {
     }
   }
 
+  const sortedArchiveReqs = useMemo(() => sortApprovalList(archiveReqs, sortBy), [archiveReqs, sortBy])
+  const sortedElevations = useMemo(() => sortApprovalList(elevations, sortBy), [elevations, sortBy])
+  const sortedKsoLoans = useMemo(() => sortApprovalList(ksoLoans, sortBy), [ksoLoans, sortBy])
+
+  if (refreshing) {
+    return (
+      <ScrollView
+        style={{ flex: 1, backgroundColor: theme.background }}
+        contentContainerStyle={styles.content}
+      >
+        <CardListSkeleton count={4} variant="approval" />
+      </ScrollView>
+    )
+  }
+
   if (!canManage) {
     return (
       <ScrollView
         style={{ flex: 1, backgroundColor: theme.background }}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadData()} />}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void loadData()} />}
       >
         {error ? <Text style={{ color: theme.danger, fontSize: 12.5 }}>{error}</Text> : null}
 
@@ -187,7 +256,7 @@ export function ApprovalScreen() {
                     </TouchableOpacity>
                   </View>
                 ) : (
-                  <Text style={[styles.statusTag, { color: theme.textMuted }]}>{r.status.toUpperCase()}</Text>
+                  <Text style={[styles.statusTag, { color: theme.textMuted }]}>{formatStatusId(r.status)}</Text>
                 )}
               </View>
             ))}
@@ -205,7 +274,7 @@ export function ApprovalScreen() {
               <View key={d.id} style={[styles.subCard, { borderColor: theme.border }]}>
                 <Text style={[styles.itemTitle, { color: theme.text }]}>{d.title}</Text>
                 <Text style={[styles.muted, { color: theme.textMuted }]}>
-                  Status: {(d.myRequest?.status || '-').toUpperCase()}
+                  Status: {formatStatusId(d.myRequest?.status)}
                 </Text>
               </View>
             ))
@@ -213,10 +282,10 @@ export function ApprovalScreen() {
         </View>
 
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>Pengajuan Admin Sementara (JIT)</Text>
+          <Text style={[styles.title, { color: theme.text }]}>Pengajuan Admin Sementara</Text>
           {elevations.length === 0 ? (
             <Text style={[styles.muted, { color: theme.textMuted }]}>
-              Belum ada riwayat pengajuan JIT.
+              Belum ada riwayat pengajuan Admin Sementara.
             </Text>
           ) : (
             elevations.map((e) => (
@@ -225,7 +294,7 @@ export function ApprovalScreen() {
                   {e.companyCode} · {formatMinutesId(e.approvedMinutes ?? e.requestedMinutes)}
                 </Text>
                 <Text style={[styles.muted, { color: theme.textMuted }]}>
-                  Status: {e.status.toUpperCase()} · {e.reason}
+                  Status: {formatStatusId(e.status)} · {e.reason}
                 </Text>
               </View>
             ))
@@ -260,26 +329,30 @@ export function ApprovalScreen() {
                   { color: active ? theme.primaryText : theme.textMuted },
                 ]}
               >
-                {t.toUpperCase()}
+                {SUBTAB_LABELS[t]}
               </Text>
             </TouchableOpacity>
           )
         })}
       </View>
 
+      <View style={styles.sortWrap}>
+        <SortBar options={APPROVAL_SORT_OPTIONS} value={sortBy} onChange={setSortBy} />
+      </View>
+
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadData()} />}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void loadData()} />}
       >
         {error ? <Text style={{ color: theme.danger, fontSize: 12.5 }}>{error}</Text> : null}
 
         {subTab === 'arsip' &&
-          (archiveReqs.length === 0 ? (
+          (sortedArchiveReqs.length === 0 ? (
             <Text style={[styles.empty, { color: theme.textMuted }]}>
               Tidak ada permintaan akses arsip masuk.
             </Text>
           ) : (
-            archiveReqs.map((r) => (
+            sortedArchiveReqs.map((r) => (
               <View key={r.requestId} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Text style={[styles.itemTitle, { color: theme.text }]}>{r.docTitle}</Text>
                 <Text style={[styles.muted, { color: theme.textMuted }]}>
@@ -304,7 +377,7 @@ export function ApprovalScreen() {
                     </TouchableOpacity>
                   </View>
                 ) : (
-                  <Text style={[styles.statusTag, { color: theme.textMuted }]}>{r.status.toUpperCase()}</Text>
+                  <Text style={[styles.statusTag, { color: theme.textMuted }]}>{formatStatusId(r.status)}</Text>
                 )}
               </View>
             ))
@@ -312,12 +385,12 @@ export function ApprovalScreen() {
 
         {subTab === 'jit' &&
           isDev &&
-          (elevations.length === 0 ? (
+          (sortedElevations.length === 0 ? (
             <Text style={[styles.empty, { color: theme.textMuted }]}>
-              Tidak ada pengajuan Admin Sementara (JIT).
+              Tidak ada pengajuan Admin Sementara.
             </Text>
           ) : (
-            elevations.map((e) => (
+            sortedElevations.map((e) => (
               <View key={e.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <View style={styles.rowBetween}>
                   <Text style={[styles.itemTitle, { color: theme.text }]}>
@@ -336,7 +409,7 @@ export function ApprovalScreen() {
                       style={[styles.okBtn, { backgroundColor: theme.success }]}
                     >
                       <Text style={[styles.okBtnText, { color: theme.primaryText }]}>
-                        ACC ({formatMinutesId(e.requestedMinutes)})
+                        Setujui ({formatMinutesId(e.requestedMinutes)})
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -353,22 +426,22 @@ export function ApprovalScreen() {
                     onPress={() => void handleJitAction(e, 'revoke')}
                     style={[styles.outlineBtn, { borderColor: theme.danger }]}
                   >
-                    <Text style={[styles.outlineText, { color: theme.danger }]}>Cabut Akses JIT</Text>
+                    <Text style={[styles.outlineText, { color: theme.danger }]}>Cabut Akses</Text>
                   </TouchableOpacity>
                 ) : (
-                  <Text style={[styles.statusTag, { color: theme.textMuted }]}>{e.status.toUpperCase()}</Text>
+                  <Text style={[styles.statusTag, { color: theme.textMuted }]}>{formatStatusId(e.status)}</Text>
                 )}
               </View>
             ))
           ))}
 
         {subTab === 'kso' &&
-          (ksoLoans.length === 0 ? (
+          (sortedKsoLoans.length === 0 ? (
             <Text style={[styles.empty, { color: theme.textMuted }]}>
               Tidak ada data peminjaman tenaga ahli KSO.
             </Text>
           ) : (
-            ksoLoans.map((l) => (
+            sortedKsoLoans.map((l) => (
               <View key={l.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Text style={[styles.itemTitle, { color: theme.text }]}>
                   {l.employeeName} ({l.ownerCode} → {l.borrowerCode})
@@ -396,7 +469,7 @@ export function ApprovalScreen() {
                     </View>
                   ) : (
                     <Text style={[styles.statusTag, { color: theme.warning }]}>
-                      MENUNGGU ACC ADMIN {l.ownerCode}
+                      Menunggu Persetujuan Admin {l.ownerCode}
                     </Text>
                   )
                 ) : l.status === 'approved' && canReturnKsoLoan(l) ? (
@@ -408,7 +481,7 @@ export function ApprovalScreen() {
                     <Text style={[styles.outlineText, { color: theme.primary }]}>Tandai Dikembalikan</Text>
                   </TouchableOpacity>
                 ) : (
-                  <Text style={[styles.statusTag, { color: theme.textMuted }]}>{l.status.toUpperCase()}</Text>
+                  <Text style={[styles.statusTag, { color: theme.textMuted }]}>{formatStatusId(l.status)}</Text>
                 )}
               </View>
             ))
@@ -430,6 +503,7 @@ const styles = StyleSheet.create({
   },
   segBtn: { flex: 1, paddingVertical: 8, borderRadius: 7, alignItems: 'center' },
   segText: { fontSize: 12, fontWeight: '700' },
+  sortWrap: { paddingHorizontal: 16, paddingTop: 10 },
   content: { padding: 16, gap: 10 },
   empty: { textAlign: 'center', marginTop: 28, fontSize: 13 },
   card: { padding: 14, borderRadius: 12, borderWidth: 1, gap: 8 },

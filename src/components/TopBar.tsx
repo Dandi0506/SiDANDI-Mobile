@@ -30,7 +30,7 @@ export function TopBar() {
             </View>
           </View>
           <Text style={[styles.sub, { color: theme.textMuted }]} numberOfLines={1}>
-            Role: {effectiveRole.toUpperCase()}
+            Peran: {effectiveRole.toUpperCase()}
             {activeCompany ? ` · ${activeCompany.name}` : ''}
           </Text>
         </View>
@@ -56,7 +56,7 @@ export function TopBar() {
         <View style={[styles.jitBar, { backgroundColor: theme.primary }]}>
           <Ionicons name="shield-checkmark-outline" size={14} color={theme.primaryText} />
           <Text style={[styles.jitText, { color: theme.primaryText }]}>
-            Admin Sementara (JIT) aktif s/d {formatDateTimeShort(elevatedUntil)}
+            Admin Sementara aktif s/d {formatDateTimeShort(elevatedUntil)}
           </Text>
         </View>
       ) : null}
@@ -90,7 +90,7 @@ export function TopBar() {
                       {m.code} — {m.name}
                     </Text>
                     <Text style={[styles.optionSub, { color: theme.textMuted }]}>
-                      Role aktif: {m.effectiveRole.toUpperCase()}
+                      Peran aktif: {m.effectiveRole.toUpperCase()}
                     </Text>
                   </View>
                   {selected && <Ionicons name="checkmark-circle" size={20} color={theme.primary} />}

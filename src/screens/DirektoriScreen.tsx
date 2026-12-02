@@ -1,19 +1,92 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
 import { useApp } from '../context/AppContext.tsx'
-import type { EmployeeItem, ProjectItem } from '../index.ts'
+import { CardListSkeleton } from '../components/Skeleton.tsx'
+import { SortBar, type SortOption } from '../components/SortBar.tsx'
+import type { EmployeeItem, ProjectItem, UserRole } from '../index.ts'
+
+type EmployeeSort = 'name_asc' | 'name_desc' | 'status' | 'role_asc'
+type ProjectSort = 'progress_desc' | 'progress_asc' | 'name_asc' | 'code_asc'
+
+const EMPLOYEE_SORT_OPTIONS: readonly SortOption<EmployeeSort>[] = [
+  { value: 'name_asc', label: 'Nama A–Z' },
+  { value: 'name_desc', label: 'Nama Z–A' },
+  { value: 'status', label: 'Status' },
+  { value: 'role_asc', label: 'Jabatan A–Z' },
+]
+
+const PROJECT_SORT_OPTIONS: readonly SortOption<ProjectSort>[] = [
+  { value: 'progress_desc', label: 'Progres Tertinggi' },
+  { value: 'progress_asc', label: 'Progres Terendah' },
+  { value: 'name_asc', label: 'Nama A–Z' },
+  { value: 'code_asc', label: 'Kode A–Z' },
+]
+
+const STATUS_RANK: Record<string, number> = {
+  Aktif: 0,
+  Cuti: 1,
+  Nonaktif: 2,
+}
+
+function getEmployeeWhatsapp(emp: EmployeeItem): string {
+  const ph = emp.placeholders ?? {}
+  return String(ph.whatsapp || ph.no_wa || ph.no_hp || ph.telepon || '').trim()
+}
+
+function getAllowedWhatsappRoles(emp: EmployeeItem): UserRole[] {
+  const raw = String(emp.placeholders?.whatsapp_roles || '').trim()
+  if (!raw) return ['dev', 'admin']
+  const parsed = raw
+    .split(',')
+    .map((r) => r.trim().toLowerCase())
+    .filter((r): r is UserRole => r === 'dev' || r === 'admin' || r === 'user')
+  return parsed.includes('dev') ? parsed : ['dev', ...parsed]
+}
+
+function normalizeWhatsappForUrl(raw: string): string {
+  const digits = raw.replace(/\D/g, '')
+  if (!digits) return ''
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`
+  if (digits.startsWith('62')) return digits
+  return digits
+}
 
 export function DirektoriScreen() {
-  const { theme, sdk, activeCompanyId } = useApp()
+  const { theme, sdk, activeCompanyId, effectiveRole, isDev } = useApp()
 
   const [subTab, setSubTab] = useState<'pegawai' | 'proyek'>('pegawai')
   const [query, setQuery] = useState('')
+  const [empSort, setEmpSort] = useState<EmployeeSort>('name_asc')
+  const [projSort, setProjSort] = useState<ProjectSort>('progress_desc')
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
 
   const [employees, setEmployees] = useState<EmployeeItem[]>([])
   const [projects, setProjects] = useState<ProjectItem[]>([])
   const reqIdRef = useRef(0)
+
+  // Modal Kelola Kontak WhatsApp TA (khusus mode DEV)
+  const [editingEmp, setEditingEmp] = useState<EmployeeItem | null>(null)
+  const [waDraft, setWaDraft] = useState('')
+  const [allowAdmin, setAllowAdmin] = useState(true)
+  const [allowUser, setAllowUser] = useState(false)
+  const [savingContact, setSavingContact] = useState(false)
 
   const loadData = useCallback(
     async (searchQuery?: string) => {
@@ -63,16 +136,147 @@ export function DirektoriScreen() {
     }
   }, [subTab, loadData])
 
-  const filteredProjects = useMemo(() => {
+  const sortedEmployees = useMemo(() => {
+    const copy = [...employees]
+    copy.sort((a, b) => {
+      if (empSort === 'name_desc') return b.nama.localeCompare(a.nama, 'id')
+      if (empSort === 'status') {
+        const diff = (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9)
+        return diff !== 0 ? diff : a.nama.localeCompare(b.nama, 'id')
+      }
+      if (empSort === 'role_asc') {
+        const diff = (a.jabatan || '').localeCompare(b.jabatan || '', 'id')
+        return diff !== 0 ? diff : a.nama.localeCompare(b.nama, 'id')
+      }
+      return a.nama.localeCompare(b.nama, 'id')
+    })
+    return copy
+  }, [employees, empSort])
+
+  const filteredAndSortedProjects = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return projects
-    return projects.filter(
-      (p) =>
-        p.nama.toLowerCase().includes(q) ||
-        p.kode.toLowerCase().includes(q) ||
-        p.pic.toLowerCase().includes(q)
-    )
-  }, [projects, query])
+    const base = q
+      ? projects.filter(
+          (p) =>
+            p.nama.toLowerCase().includes(q) ||
+            p.kode.toLowerCase().includes(q) ||
+            p.pic.toLowerCase().includes(q)
+        )
+      : [...projects]
+
+    base.sort((a, b) => {
+      if (projSort === 'progress_asc') return (Number(a.progres) || 0) - (Number(b.progres) || 0)
+      if (projSort === 'name_asc') return a.nama.localeCompare(b.nama, 'id')
+      if (projSort === 'code_asc') return a.kode.localeCompare(b.kode, 'id')
+      return (Number(b.progres) || 0) - (Number(a.progres) || 0)
+    })
+    return base
+  }, [projects, query, projSort])
+
+  async function handleOpenWhatsapp(emp: EmployeeItem) {
+    const raw = getEmployeeWhatsapp(emp)
+    const normalized = normalizeWhatsappForUrl(raw)
+    if (!normalized) {
+      Alert.alert('Kontak Tidak Tersedia', 'Nomor WhatsApp tenaga ahli ini belum diatur.')
+      return
+    }
+    const url = `https://wa.me/${normalized}`
+    try {
+      const supported = await Linking.canOpenURL(url)
+      if (!supported) {
+        Alert.alert('Tidak Dapat Membuka WhatsApp', `Pastikan aplikasi WhatsApp terpasang. Nomor: ${raw}`)
+        return
+      }
+      await Linking.openURL(url)
+    } catch {
+      Alert.alert('Gagal Membuka WhatsApp', 'Terjadi kendala saat membuka aplikasi WhatsApp.')
+    }
+  }
+
+  function openContactEditor(emp: EmployeeItem) {
+    const existingWa = getEmployeeWhatsapp(emp)
+    const roles = getAllowedWhatsappRoles(emp)
+    setEditingEmp(emp)
+    setWaDraft(existingWa)
+    setAllowAdmin(roles.includes('admin'))
+    setAllowUser(roles.includes('user'))
+  }
+
+  function closeContactEditor() {
+    setEditingEmp(null)
+    setWaDraft('')
+  }
+
+  async function handleSaveContact() {
+    if (!editingEmp) return
+    const normalized = normalizeWhatsappForUrl(waDraft)
+    if (!normalized || normalized.length < 9) {
+      Alert.alert('Validasi', 'Masukkan nomor WhatsApp yang valid (minimal 9 digit).')
+      return
+    }
+    setSavingContact(true)
+    try {
+      const allowedRoles: UserRole[] = ['dev']
+      if (allowAdmin) allowedRoles.push('admin')
+      if (allowUser) allowedRoles.push('user')
+
+      const updated = await sdk.directory.updateEmployeeContact({
+        employee: editingEmp,
+        whatsapp: normalized,
+        allowedRoles,
+        companyId: activeCompanyId,
+      })
+      if (updated) {
+        setEmployees((prev) => prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)))
+      } else {
+        void loadData(query)
+      }
+      closeContactEditor()
+      Alert.alert('Berhasil', 'Nomor kontak WhatsApp tenaga ahli berhasil disimpan.')
+    } catch (err) {
+      Alert.alert('Gagal Menyimpan', err instanceof Error ? err.message : 'Tidak dapat menyimpan nomor kontak.')
+    } finally {
+      setSavingContact(false)
+    }
+  }
+
+  function handleDeleteContact() {
+    if (!editingEmp) return
+    const target = editingEmp
+    Alert.alert('Hapus Kontak WhatsApp', `Hapus nomor kontak WhatsApp milik ${target.nama}?`, [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Hapus',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            setSavingContact(true)
+            try {
+              const updated = await sdk.directory.updateEmployeeContact({
+                employee: target,
+                whatsapp: '',
+                allowedRoles: ['dev'],
+                companyId: activeCompanyId,
+              })
+              if (updated) {
+                setEmployees((prev) =>
+                  prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item))
+                )
+              } else {
+                void loadData(query)
+              }
+              closeContactEditor()
+              Alert.alert('Berhasil', 'Nomor kontak WhatsApp telah dihapus.')
+            } catch (err) {
+              Alert.alert('Gagal Menghapus', err instanceof Error ? err.message : 'Tidak dapat menghapus nomor.')
+            } finally {
+              setSavingContact(false)
+            }
+          })()
+        },
+      },
+    ])
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -83,7 +287,7 @@ export function DirektoriScreen() {
             style={[styles.segBtn, subTab === 'pegawai' && { backgroundColor: theme.primary }]}
           >
             <Text style={[styles.segText, { color: subTab === 'pegawai' ? theme.primaryText : theme.textMuted }]}>
-              Pegawai / TA
+              Pegawai &amp; TA
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -105,56 +309,107 @@ export function DirektoriScreen() {
           placeholderTextColor={theme.textMuted}
           style={[styles.searchInput, { color: theme.text, backgroundColor: theme.card, borderColor: theme.border }]}
         />
+
+        {subTab === 'pegawai' ? (
+          <SortBar options={EMPLOYEE_SORT_OPTIONS} value={empSort} onChange={setEmpSort} />
+        ) : (
+          <SortBar options={PROJECT_SORT_OPTIONS} value={projSort} onChange={setProjSort} />
+        )}
       </View>
 
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadData(query)} />}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void loadData(query)} />}
       >
         {error ? <Text style={{ color: theme.danger, fontSize: 12.5 }}>{error}</Text> : null}
 
         {subTab === 'pegawai' ? (
-          employees.length === 0 && !refreshing ? (
+          refreshing ? (
+            <CardListSkeleton count={4} variant="pegawai" />
+          ) : sortedEmployees.length === 0 ? (
             <Text style={[styles.empty, { color: theme.textMuted }]}>Tidak ada data pegawai ditemukan.</Text>
           ) : (
-            employees.map((e) => (
-              <View key={e.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <View style={styles.rowBetween}>
-                  <Text style={[styles.itemTitle, { color: theme.text }]}>{e.nama}</Text>
-                  <View style={[styles.badge, { backgroundColor: theme.badgeBg }]}>
-                    <Text
-                      style={[
-                        styles.badgeText,
-                        {
-                          color:
-                            e.status === 'Aktif'
-                              ? theme.success
-                              : e.status === 'Cuti'
-                                ? theme.warning
-                                : theme.danger,
-                        },
-                      ]}
-                    >
-                      {e.status}
-                    </Text>
+            sortedEmployees.map((e) => {
+              const waNumber = getEmployeeWhatsapp(e)
+              const allowedRoles = getAllowedWhatsappRoles(e)
+              const canContactWa = Boolean(waNumber) && (isDev || allowedRoles.includes(effectiveRole))
+
+              return (
+                <View key={e.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.itemTitle, { color: theme.text }]}>{e.nama}</Text>
+                    <View style={[styles.badge, { backgroundColor: theme.badgeBg }]}>
+                      <Text
+                        style={[
+                          styles.badgeText,
+                          {
+                            color:
+                              e.status === 'Aktif'
+                                ? theme.success
+                                : e.status === 'Cuti'
+                                  ? theme.warning
+                                  : theme.danger,
+                          },
+                        ]}
+                      >
+                        {e.status}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-                <Text style={[styles.muted, { color: theme.textMuted }]}>
-                  {e.jabatan} · {e.unit}
-                </Text>
-                {e.skk ? <Text style={[styles.skk, { color: theme.text }]}>SKK: {e.skk}</Text> : null}
-                {e.activeLoan ? (
-                  <Text style={[styles.loanTag, { color: theme.primary }]}>
-                    KSO aktif (dari {e.activeLoan.ownerCode}) · {e.activeLoan.projectName}
+                  <Text style={[styles.muted, { color: theme.textMuted }]}>
+                    {e.jabatan} · {e.unit}
                   </Text>
-                ) : null}
-              </View>
-            ))
+                  {e.skk ? <Text style={[styles.skk, { color: theme.text }]}>SKK: {e.skk}</Text> : null}
+                  {e.activeLoan ? (
+                    <Text style={[styles.loanTag, { color: theme.primary }]}>
+                      KSO aktif (dari {e.activeLoan.ownerCode}) · {e.activeLoan.projectName}
+                    </Text>
+                  ) : null}
+
+                  {(canContactWa || isDev) && (
+                    <View style={[styles.contactRow, { borderTopColor: theme.border }]}>
+                      {canContactWa ? (
+                        <TouchableOpacity
+                          onPress={() => void handleOpenWhatsapp(e)}
+                          style={styles.waBtn}
+                          accessibilityLabel={`Hubungi ${e.nama} via WhatsApp`}
+                        >
+                          <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
+                          <Text style={styles.waBtnText}>Hubungi</Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <Text style={[styles.noContactText, { color: theme.textMuted }]}>
+                          Belum ada nomor WhatsApp
+                        </Text>
+                      )}
+
+                      {isDev && (
+                        <TouchableOpacity
+                          onPress={() => openContactEditor(e)}
+                          style={[styles.devEditBtn, { borderColor: theme.borderStrong, backgroundColor: theme.surfaceAlt }]}
+                        >
+                          <Ionicons
+                            name={waNumber ? 'create-outline' : 'add-outline'}
+                            size={14}
+                            color={theme.primary}
+                          />
+                          <Text style={[styles.devEditText, { color: theme.primary }]}>
+                            {waNumber ? 'Ubah Kontak' : 'Tambah WA'}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  )}
+                </View>
+              )
+            })
           )
-        ) : filteredProjects.length === 0 && !refreshing ? (
+        ) : refreshing ? (
+          <CardListSkeleton count={4} variant="proyek" />
+        ) : filteredAndSortedProjects.length === 0 ? (
           <Text style={[styles.empty, { color: theme.textMuted }]}>Tidak ada data proyek ditemukan.</Text>
         ) : (
-          filteredProjects.map((p) => {
+          filteredAndSortedProjects.map((p) => {
             const clampedProgress = Math.min(100, Math.max(0, Math.round(Number(p.progres) || 0)))
             return (
               <View key={p.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -185,6 +440,94 @@ export function DirektoriScreen() {
           })
         )}
       </ScrollView>
+
+      <Modal
+        visible={Boolean(editingEmp)}
+        transparent
+        animationType="slide"
+        onRequestClose={closeContactEditor}
+      >
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Pressable style={styles.backdrop} onPress={closeContactEditor}>
+            <Pressable
+              onPress={() => {}}
+              style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}
+            >
+              {editingEmp && (
+                <>
+                  <Text style={[styles.sheetTitle, { color: theme.text }]}>Kelola Kontak WhatsApp TA</Text>
+                  <Text style={[styles.muted, { color: theme.textMuted }]}>
+                    {editingEmp.nama} · {editingEmp.jabatan}
+                  </Text>
+
+                  <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Nomor WhatsApp</Text>
+                  <TextInput
+                    value={waDraft}
+                    onChangeText={setWaDraft}
+                    keyboardType="phone-pad"
+                    placeholder="Contoh: 081234567890 atau 6281234567890"
+                    placeholderTextColor={theme.textMuted}
+                    style={[
+                      styles.searchInput,
+                      { color: theme.text, backgroundColor: theme.background, borderColor: theme.border },
+                    ]}
+                  />
+
+                  <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
+                    Izin Peran untuk Tombol WhatsApp
+                  </Text>
+                  <View style={styles.permRow}>
+                    <Text style={[styles.permText, { color: theme.text }]}>Izinkan Admin</Text>
+                    <Switch
+                      value={allowAdmin}
+                      onValueChange={setAllowAdmin}
+                      trackColor={{ false: theme.borderStrong, true: theme.primary }}
+                      thumbColor={allowAdmin ? theme.primaryText : theme.text}
+                    />
+                  </View>
+                  <View style={styles.permRow}>
+                    <Text style={[styles.permText, { color: theme.text }]}>Izinkan Pengguna (User)</Text>
+                    <Switch
+                      value={allowUser}
+                      onValueChange={setAllowUser}
+                      trackColor={{ false: theme.borderStrong, true: theme.primary }}
+                      thumbColor={allowUser ? theme.primaryText : theme.text}
+                    />
+                  </View>
+                  <Text style={[styles.hintText, { color: theme.textMuted }]}>
+                    Peran DEV selalu memiliki akses penuh ke tombol WhatsApp.
+                  </Text>
+
+                  <View style={styles.sheetActions}>
+                    <TouchableOpacity
+                      disabled={savingContact}
+                      onPress={() => void handleSaveContact()}
+                      style={[
+                        styles.saveBtn,
+                        { backgroundColor: theme.primary, opacity: savingContact ? 0.7 : 1 },
+                      ]}
+                    >
+                      <Text style={[styles.saveBtnText, { color: theme.primaryText }]}>
+                        {savingContact ? 'Menyimpan...' : 'Simpan Kontak'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {Boolean(getEmployeeWhatsapp(editingEmp)) && (
+                      <TouchableOpacity
+                        disabled={savingContact}
+                        onPress={handleDeleteContact}
+                        style={[styles.deleteBtn, { borderColor: theme.danger }]}
+                      >
+                        <Text style={[styles.deleteBtnText, { color: theme.danger }]}>Hapus</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </>
+              )}
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   )
 }
@@ -205,8 +548,50 @@ const styles = StyleSheet.create({
   muted: { fontSize: 12.5 },
   skk: { fontSize: 12, fontWeight: '500' },
   loanTag: { fontSize: 12, fontWeight: '600' },
+  contactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 6,
+    paddingTop: 8,
+    borderTopWidth: 1,
+  },
+  waBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#25D366',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  waBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  noContactText: { fontSize: 11.5, fontStyle: 'italic' },
+  devEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  devEditText: { fontSize: 11.5, fontWeight: '600' },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   progressTrack: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 3 },
   progressLabel: { fontSize: 12, fontWeight: '700', width: 36, textAlign: 'right' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: 18, borderTopRightRadius: 18, borderTopWidth: 1, padding: 18, gap: 10 },
+  sheetTitle: { fontSize: 15.5, fontWeight: '700' },
+  fieldLabel: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  permRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  permText: { fontSize: 13 },
+  hintText: { fontSize: 11.5 },
+  sheetActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  saveBtn: { flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
+  saveBtnText: { fontSize: 13.5, fontWeight: '700' },
+  deleteBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 11, alignItems: 'center' },
+  deleteBtnText: { fontSize: 13.5, fontWeight: '700' },
 })

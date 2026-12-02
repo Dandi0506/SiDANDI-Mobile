@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useApp } from '../context/AppContext.tsx'
+import { BerandaSkeleton } from '../components/Skeleton.tsx'
 import type { ArchiveDocumentItem } from '../index.ts'
 import { formatDateTimeShort } from '../utils/fileActions.ts'
 
@@ -67,11 +68,22 @@ export function BerandaScreen() {
     void loadSummary()
   }, [loadSummary])
 
+  if (refreshing) {
+    return (
+      <ScrollView
+        style={{ flex: 1, backgroundColor: theme.background }}
+        contentContainerStyle={styles.content}
+      >
+        <BerandaSkeleton />
+      </ScrollView>
+    )
+  }
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.background }}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadSummary()} />}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={() => void loadSummary()} />}
     >
       {error ? (
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.danger }]}>
@@ -95,7 +107,7 @@ export function BerandaScreen() {
           style={[styles.kpiCard, { backgroundColor: theme.card, borderColor: theme.border }]}
         >
           <Text style={[styles.kpiLabel, { color: theme.textMuted }]}>
-            {canManage || pendingTotal > 0 ? 'Perlu Approval' : 'Pengajuan Saya'}
+            {canManage || pendingTotal > 0 ? 'Perlu Persetujuan' : 'Pengajuan Saya'}
           </Text>
           <Text
             style={[
@@ -119,17 +131,17 @@ export function BerandaScreen() {
             {canManage ? 'Perlu Tindakan Cepat' : 'Status Pengajuan'}
           </Text>
           <TouchableOpacity onPress={() => setActiveTab('approval')}>
-            <Text style={[styles.link, { color: theme.primary }]}>Buka Inbox</Text>
+            <Text style={[styles.link, { color: theme.primary }]}>Buka Kotak Masuk</Text>
           </TouchableOpacity>
         </View>
         <Text style={[styles.muted, { color: theme.textMuted }]}>
           {canManage
             ? pendingTotal > 0
-              ? `Terdapat ${pendingTotal} permintaan (Arsip${isDev ? ' / JIT' : ''} / KSO) menunggu persetujuan Anda.`
-              : 'Semua permintaan telah diproses. Tidak ada antrean pending.'
+              ? `Terdapat ${pendingTotal} permintaan (Arsip${isDev ? ' / Admin Sementara' : ''} / KSO) yang menunggu persetujuan Anda.`
+              : 'Semua permintaan telah diproses. Tidak ada antrean tertunda.'
             : myPendingReqs > 0
               ? `Anda memiliki ${myPendingReqs} pengajuan yang sedang menunggu persetujuan.`
-              : `Masuk sebagai ${effectiveRole.toUpperCase()}. Buka Arsip untuk mengakses atau meminta dokumen.`}
+              : `Masuk sebagai ${effectiveRole.toUpperCase()}. Buka menu Arsip untuk mengakses atau mengajukan dokumen.`}
         </Text>
       </View>
 

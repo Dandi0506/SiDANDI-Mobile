@@ -38,6 +38,41 @@ export function createDirectoryService(client: SiDandiApiClient) {
       }
     },
 
+    async updateEmployeeContact(params: {
+      employee: EmployeeItem
+      whatsapp: string
+      allowedRoles: string[]
+      companyId?: CompanyId
+    }): Promise<EmployeeItem | null> {
+      const { employee, whatsapp, allowedRoles, companyId } = params
+      const cleaned = whatsapp.trim()
+      const rolesStr = Array.from(new Set(['dev', ...allowedRoles])).join(',')
+      const nextPlaceholders: Record<string, string> = {
+        ...(employee.placeholders ?? {}),
+        whatsapp: cleaned,
+        no_wa: cleaned,
+        whatsapp_roles: cleaned ? rolesStr : '',
+      }
+      const data = await client.requestJson<{ ok: boolean; employee?: EmployeeItem }>(
+        `/api/employees/${encodeURIComponent(String(employee.id))}`,
+        {
+          method: 'PUT',
+          ...(companyId ? { companyId } : {}),
+          body: {
+            kodeUnik: employee.kodeUnik ?? '',
+            nama: employee.nama,
+            nip: employee.nip,
+            jabatan: employee.jabatan,
+            unit: employee.unit,
+            status: employee.status,
+            skk: employee.skk ?? null,
+            placeholders: nextPlaceholders,
+          },
+        }
+      )
+      return data.employee ?? null
+    },
+
     async listProjects(companyId?: CompanyId): Promise<{
       activeCompanyId: CompanyId
       projects: ProjectItem[]

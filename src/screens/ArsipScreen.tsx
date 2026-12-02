@@ -1,6 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Modal,
@@ -15,6 +14,8 @@ import {
   View,
 } from 'react-native'
 import { useApp } from '../context/AppContext.tsx'
+import { CardListSkeleton } from '../components/Skeleton.tsx'
+import { SortBar, type SortOption } from '../components/SortBar.tsx'
 import type { ArchiveDocumentItem } from '../index.ts'
 import {
   formatBytes,
@@ -25,12 +26,23 @@ import {
 
 const DOC_FILTERS = ['Semua', 'Referensi', 'CV', 'PQ', 'Invoice', 'Umum', 'Milik Saya'] as const
 
+type ArchiveSort = 'newest' | 'oldest' | 'title_asc' | 'title_desc' | 'size_desc'
+
+const ARCHIVE_SORT_OPTIONS: readonly SortOption<ArchiveSort>[] = [
+  { value: 'newest', label: 'Terbaru' },
+  { value: 'oldest', label: 'Terlama' },
+  { value: 'title_asc', label: 'Judul A–Z' },
+  { value: 'title_desc', label: 'Judul Z–A' },
+  { value: 'size_desc', label: 'Ukuran Terbesar' },
+]
+
 export function ArsipScreen() {
   const { theme, sdk, activeCompanyId } = useApp()
 
   const [items, setItems] = useState<ArchiveDocumentItem[]>([])
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<string>('Semua')
+  const [sortBy, setSortBy] = useState<ArchiveSort>('newest')
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
 
@@ -75,6 +87,26 @@ export function ArsipScreen() {
     }, 280)
     return () => clearTimeout(timer)
   }, [loadArchive])
+
+  const sortedItems = useMemo(() => {
+    const copy = [...items]
+    copy.sort((a, b) => {
+      if (sortBy === 'newest') {
+        return new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
+      }
+      if (sortBy === 'oldest') {
+        return new Date(a.updatedAt || 0).getTime() - new Date(b.updatedAt || 0).getTime()
+      }
+      if (sortBy === 'title_asc') {
+        return a.title.localeCompare(b.title, 'id')
+      }
+      if (sortBy === 'title_desc') {
+        return b.title.localeCompare(a.title, 'id')
+      }
+      return (b.fileSize || 0) - (a.fileSize || 0)
+    })
+    return copy
+  }, [items, sortBy])
 
   async function handlePreviewPdf(doc: ArchiveDocumentItem) {
     setBusyAction('preview')
@@ -127,7 +159,7 @@ export function ArsipScreen() {
       await sdk.archive.requestAccess(doc.id, requestNote)
       setRequestNote('')
       setSelectedDoc(null)
-      Alert.alert('Berhasil', 'Permintaan akses dokumen telah dikirim ke Author.')
+      Alert.alert('Berhasil', 'Permintaan akses dokumen telah dikirim ke pembuat dokumen.')
       void loadArchive()
     } catch (err) {
       Alert.alert('Gagal Mengajukan Akses', err instanceof Error ? err.message : 'Terjadi kesalahan.')
@@ -170,19 +202,22 @@ export function ArsipScreen() {
             )
           })}
         </ScrollView>
+        <SortBar options={ARCHIVE_SORT_OPTIONS} value={sortBy} onChange={setSortBy} />
       </View>
 
       <ScrollView
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadArchive()} />}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void loadArchive()} />}
       >
         {error ? <Text style={{ color: theme.danger, fontSize: 12.5 }}>{error}</Text> : null}
-        {items.length === 0 && !refreshing ? (
+        {refreshing ? (
+          <CardListSkeleton count={5} variant="arsip" />
+        ) : sortedItems.length === 0 ? (
           <Text style={[styles.empty, { color: theme.textMuted }]}>
-            Tidak ada dokumen arsip yang sesuai filter.
+            Tidak ada dokumen arsip yang sesuai pencarian atau filter.
           </Text>
         ) : (
-          items.map((doc) => (
+          sortedItems.map((doc) => (
             <TouchableOpacity
               key={doc.id}
               onPress={() => {
@@ -212,8 +247,8 @@ export function ArsipScreen() {
                   {doc.canDownload
                     ? 'Akses Penuh'
                     : doc.myRequest?.status === 'pending'
-                      ? 'Menunggu ACC'
-                      : 'Perlu Request'}
+                      ? 'Menunggu Persetujuan'
+                      : 'Perlu Izin Akses'}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -243,69 +278,66 @@ export function ArsipScreen() {
                   {formatBytes(selectedDoc.fileSize)}
                 </Text>
                 <Text style={[styles.sheetTitle, { color: theme.text }]}>{selectedDoc.title}</Text>
-                <Text style={[styles.sheetMeta, { color: theme.textMuted }]}>
-                  Author: @{selectedDoc.authorUsername} · Diperbarui {formatDateTimeShort(selectedDoc.updatedAt)}
-                </Text>
+                  <Text style={[styles.sheetMeta, { color: theme.textMuted }]}>
+                    Pembuat: @{selectedDoc.authorUsername} · Diperbarui {formatDateTimeShort(selectedDoc.updatedAt)}
+                  </Text>
 
-                <View style={styles.actionRow}>
-                  <TouchableOpacity
-                    disabled={busyAction !== null}
-                    onPress={() => void handlePreviewPdf(selectedDoc)}
-                    style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
-                  >
-                    {busyAction === 'preview' ? (
-                      <ActivityIndicator color={theme.primaryText} />
-                    ) : (
-                      <Text style={[styles.primaryBtnText, { color: theme.primaryText }]}>
-                        Preview PDF
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-
-                  {selectedDoc.canDownload && (
+                  <View style={styles.actionRow}>
                     <TouchableOpacity
                       disabled={busyAction !== null}
-                      onPress={() => void handleDownloadDocx(selectedDoc)}
-                      style={[styles.outlineBtn, { borderColor: theme.border }]}
-                    >
-                      {busyAction === 'download' ? (
-                        <ActivityIndicator color={theme.text} />
-                      ) : (
-                        <Text style={[styles.outlineBtnText, { color: theme.text }]}>
-                          Unduh / Share
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                {!selectedDoc.canDownload && selectedDoc.myRequest?.status !== 'pending' && (
-                  <View style={styles.reqBox}>
-                    <TextInput
-                      value={requestNote}
-                      onChangeText={setRequestNote}
-                      placeholder="Catatan permintaan akses (opsional)"
-                      placeholderTextColor={theme.textMuted}
+                      onPress={() => void handlePreviewPdf(selectedDoc)}
                       style={[
-                        styles.searchInput,
-                        { color: theme.text, backgroundColor: theme.background, borderColor: theme.border },
+                        styles.primaryBtn,
+                        { backgroundColor: theme.primary, opacity: busyAction === 'preview' ? 0.7 : 1 },
                       ]}
-                    />
-                    <TouchableOpacity
-                      disabled={busyAction !== null}
-                      onPress={() => void handleRequestAccess(selectedDoc)}
-                      style={[styles.outlineBtn, { borderColor: theme.primary }]}
                     >
-                      {busyAction === 'request' ? (
-                        <ActivityIndicator color={theme.primary} />
-                      ) : (
-                        <Text style={[styles.outlineBtnText, { color: theme.primary }]}>
-                          Ajukan Akses Unduh
-                        </Text>
-                      )}
+                      <Text style={[styles.primaryBtnText, { color: theme.primaryText }]}>
+                        {busyAction === 'preview' ? 'Menyiapkan PDF...' : 'Pratinjau PDF'}
+                      </Text>
                     </TouchableOpacity>
+
+                    {selectedDoc.canDownload && (
+                      <TouchableOpacity
+                        disabled={busyAction !== null}
+                        onPress={() => void handleDownloadDocx(selectedDoc)}
+                        style={[
+                          styles.outlineBtn,
+                          { borderColor: theme.border, opacity: busyAction === 'download' ? 0.7 : 1 },
+                        ]}
+                      >
+                        <Text style={[styles.outlineBtnText, { color: theme.text }]}>
+                          {busyAction === 'download' ? 'Mengunduh...' : 'Unduh / Bagikan'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
-                )}
+
+                  {!selectedDoc.canDownload && selectedDoc.myRequest?.status !== 'pending' && (
+                    <View style={styles.reqBox}>
+                      <TextInput
+                        value={requestNote}
+                        onChangeText={setRequestNote}
+                        placeholder="Catatan permintaan akses (opsional)"
+                        placeholderTextColor={theme.textMuted}
+                        style={[
+                          styles.searchInput,
+                          { color: theme.text, backgroundColor: theme.background, borderColor: theme.border },
+                        ]}
+                      />
+                      <TouchableOpacity
+                        disabled={busyAction !== null}
+                        onPress={() => void handleRequestAccess(selectedDoc)}
+                        style={[
+                          styles.outlineBtn,
+                          { borderColor: theme.primary, opacity: busyAction === 'request' ? 0.7 : 1 },
+                        ]}
+                      >
+                        <Text style={[styles.outlineBtnText, { color: theme.primary }]}>
+                          {busyAction === 'request' ? 'Mengirim...' : 'Ajukan Akses Unduh'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
               </>
             )}
             </Pressable>

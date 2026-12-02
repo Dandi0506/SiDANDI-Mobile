@@ -58,7 +58,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPendingApprovalCount(0)
     await secureStorage.clearSession()
     setSessionNotice(
-      'Sesi Anda telah berakhir atau digantikan login dari perangkat lain (Single Active Session). Silakan masuk kembali.'
+      'Sesi Anda telah berakhir atau digantikan oleh sesi masuk dari perangkat lain. Silakan masuk kembali.'
     )
   }, [])
 

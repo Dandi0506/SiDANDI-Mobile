@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react'
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -48,11 +47,11 @@ export function LoginScreen() {
     setError('')
     clearSessionNotice()
     if (!username.trim() || !password) {
-      setError('Username dan password wajib diisi.')
+      setError('Nama pengguna dan kata sandi wajib diisi.')
       return
     }
     if (needs2fa && totpCode.trim().length < 6) {
-      setError('Masukkan kode 6 digit dari aplikasi Authenticator.')
+      setError('Masukkan kode 6 digit dari aplikasi autentikator.')
       return
     }
 
@@ -124,7 +123,7 @@ export function LoginScreen() {
           </View>
           <Text style={[styles.title, { color: theme.text }]}>SiDANDI Mobile</Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-            Akses cepat Arsip, Approval, &amp; Direktori
+            Akses cepat Arsip, Persetujuan, &amp; Direktori
           </Text>
         </View>
 
@@ -145,24 +144,24 @@ export function LoginScreen() {
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           {!needs2fa ? (
             <>
-              <Text style={[styles.label, { color: theme.textMuted }]}>Username</Text>
+              <Text style={[styles.label, { color: theme.textMuted }]}>Nama Pengguna</Text>
               <TextInput
                 value={username}
                 onChangeText={setUsername}
                 autoCapitalize="none"
                 autoCorrect={false}
-                placeholder="Masukkan username"
+                placeholder="Masukkan nama pengguna"
                 placeholderTextColor={theme.textMuted}
                 style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
               />
 
-              <Text style={[styles.label, { color: theme.textMuted }]}>Password</Text>
+              <Text style={[styles.label, { color: theme.textMuted }]}>Kata Sandi</Text>
               <View style={[styles.passRow, { borderColor: theme.border, backgroundColor: theme.background }]}>
                 <TextInput
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry={!showPassword}
-                  placeholder="Masukkan password"
+                  placeholder="Masukkan kata sandi"
                   placeholderTextColor={theme.textMuted}
                   style={[styles.passInput, { color: theme.text }]}
                 />
@@ -173,7 +172,7 @@ export function LoginScreen() {
             </>
           ) : (
             <>
-              <Text style={[styles.totpTitle, { color: theme.text }]}>Verifikasi 2FA (TOTP)</Text>
+              <Text style={[styles.totpTitle, { color: theme.text }]}>Verifikasi Dua Langkah (2FA)</Text>
               <Text style={[styles.totpMsg, { color: theme.textMuted }]}>{totpMessage}</Text>
               <TextInput
                 value={totpCode}
@@ -208,7 +207,7 @@ export function LoginScreen() {
                   setError('')
                 }}
               >
-                <Text style={[styles.backLink, { color: theme.primary }]}>← Kembali ke form login</Text>
+                <Text style={[styles.backLink, { color: theme.primary }]}>← Kembali ke halaman masuk</Text>
               </TouchableOpacity>
             </>
           )}
@@ -220,26 +219,22 @@ export function LoginScreen() {
             onPress={() => void handleSubmit()}
             style={[styles.submitBtn, { backgroundColor: theme.primary, opacity: busy ? 0.7 : 1 }]}
           >
-            {busy ? (
-              <ActivityIndicator color={theme.primaryText} />
-            ) : (
-              <Text style={[styles.submitText, { color: theme.primaryText }]}>
-                {needs2fa ? 'Verifikasi & Masuk' : 'Masuk'}
-              </Text>
-            )}
+            <Text style={[styles.submitText, { color: theme.primaryText }]}>
+              {busy ? (needs2fa ? 'Memverifikasi...' : 'Sedang masuk...') : needs2fa ? 'Verifikasi & Masuk' : 'Masuk'}
+            </Text>
           </TouchableOpacity>
         </View>
 
         <TouchableOpacity onPress={() => setShowServerConfig((v) => !v)} style={styles.serverToggle}>
           <Ionicons name="server-outline" size={14} color={theme.textMuted} />
           <Text style={[styles.serverToggleText, { color: theme.textMuted }]}>
-            Server: {apiBaseUrl}
+            Alamat Server: {apiBaseUrl}
           </Text>
         </TouchableOpacity>
 
         {showServerConfig && (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.label, { color: theme.textMuted }]}>Alamat Backend SiDANDI</Text>
+            <Text style={[styles.label, { color: theme.textMuted }]}>Alamat Server SiDANDI</Text>
             <TextInput
               value={serverUrlDraft}
               onChangeText={setServerUrlDraft}

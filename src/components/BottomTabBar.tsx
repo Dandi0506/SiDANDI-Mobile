@@ -11,7 +11,7 @@ const TABS: Array<{
 }> = [
   { id: 'beranda', label: 'Beranda', icon: 'home-outline', activeIcon: 'home' },
   { id: 'arsip', label: 'Arsip', icon: 'folder-open-outline', activeIcon: 'folder-open' },
-  { id: 'approval', label: 'Approval', icon: 'checkmark-done-outline', activeIcon: 'checkmark-done' },
+  { id: 'approval', label: 'Persetujuan', icon: 'checkmark-done-outline', activeIcon: 'checkmark-done' },
   { id: 'direktori', label: 'Direktori', icon: 'people-outline', activeIcon: 'people' },
   { id: 'profil', label: 'Profil', icon: 'person-circle-outline', activeIcon: 'person-circle' },
 ]

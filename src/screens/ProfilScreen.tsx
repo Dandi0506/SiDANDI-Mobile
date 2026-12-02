@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native'
 import { useApp } from '../context/AppContext.tsx'
+import { SkeletonBox } from '../components/Skeleton.tsx'
 import type { OnlineUserItem, User2faStatus } from '../index.ts'
 import { JIT_PRESET_MINUTES } from '../config/env.ts'
 import { secureStorage } from '../storage/secureStorage.ts'
@@ -74,9 +75,9 @@ export function ProfilScreen() {
         reason: jitReason.trim(),
       })
       setJitReason('')
-      Alert.alert('Terkirim', 'Pengajuan Admin Sementara telah dikirim ke DEV.')
+      Alert.alert('Terkirim', 'Pengajuan Admin Sementara telah dikirim ke pengelola sistem (DEV).')
     } catch (err) {
-      Alert.alert('Gagal', err instanceof Error ? err.message : 'Gagal mengajukan JIT.')
+      Alert.alert('Gagal', err instanceof Error ? err.message : 'Gagal mengirim pengajuan Admin Sementara.')
     } finally {
       setSubmittingJit(false)
     }
@@ -97,14 +98,14 @@ export function ProfilScreen() {
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.background }}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadData()} />}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={() => void loadData()} />}
     >
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <Text style={[styles.name, { color: theme.text }]}>
           {session?.namaLengkap || session?.username || '-'}
         </Text>
         <Text style={[styles.muted, { color: theme.textMuted }]}>
-          @{session?.username} · Role Efektif: {effectiveRole.toUpperCase()} · Perusahaan:{' '}
+          @{session?.username} · Peran Aktif: {effectiveRole.toUpperCase()} · Perusahaan:{' '}
           {activeCompanyId.toUpperCase()}
         </Text>
       </View>
@@ -123,30 +124,39 @@ export function ProfilScreen() {
 
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Keamanan 2FA &amp; Perangkat</Text>
-        <View style={styles.rowBetween}>
-          <Text style={[styles.muted, { color: theme.textMuted }]}>Status 2FA TOTP</Text>
-          <Text style={{ color: twoFa?.enabled ? theme.success : theme.warning, fontWeight: '700', fontSize: 12.5 }}>
-            {twoFa?.enabled ? 'Aktif' : 'Belum Aktif'}
-          </Text>
-        </View>
-        {session?.requires2faSetup && !twoFa?.enabled ? (
-          <Text style={[styles.muted, { color: theme.warning }]}>
-            Kebijakan role Anda mewajibkan 2FA. Silakan aktifkan 2FA TOTP melalui menu Profil di SiDANDI Web.
-          </Text>
-        ) : null}
-        <View style={styles.rowBetween}>
-          <Text style={[styles.muted, { color: theme.textMuted }]}>Perangkat Terpercaya</Text>
-          <Text style={[styles.muted, { color: theme.text }]}>
-            {twoFa?.trustedDevices.length ?? 0} perangkat
-          </Text>
-        </View>
-        {(twoFa?.trustedDevices.length ?? 0) > 0 && (
-          <TouchableOpacity
-            onPress={() => void handleRevokeAllDevices()}
-            style={[styles.outlineBtn, { borderColor: theme.border }]}
-          >
-            <Text style={[styles.outlineText, { color: theme.text }]}>Cabut Semua Perangkat Terpercaya</Text>
-          </TouchableOpacity>
+        {refreshing ? (
+          <View style={{ gap: 8 }}>
+            <SkeletonBox width="100%" height={14} borderRadius={5} />
+            <SkeletonBox width="75%" height={14} borderRadius={5} />
+          </View>
+        ) : (
+          <>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.muted, { color: theme.textMuted }]}>Verifikasi Dua Langkah (2FA)</Text>
+              <Text style={{ color: twoFa?.enabled ? theme.success : theme.warning, fontWeight: '700', fontSize: 12.5 }}>
+                {twoFa?.enabled ? 'Aktif' : 'Belum Aktif'}
+              </Text>
+            </View>
+            {session?.requires2faSetup && !twoFa?.enabled ? (
+              <Text style={[styles.muted, { color: theme.warning }]}>
+                Kebijakan peran Anda mewajibkan 2FA. Silakan aktifkan melalui menu Profil di SiDANDI Web.
+              </Text>
+            ) : null}
+            <View style={styles.rowBetween}>
+              <Text style={[styles.muted, { color: theme.textMuted }]}>Perangkat Terpercaya</Text>
+              <Text style={[styles.muted, { color: theme.text }]}>
+                {twoFa?.trustedDevices.length ?? 0} perangkat
+              </Text>
+            </View>
+            {(twoFa?.trustedDevices.length ?? 0) > 0 && (
+              <TouchableOpacity
+                onPress={() => void handleRevokeAllDevices()}
+                style={[styles.outlineBtn, { borderColor: theme.border }]}
+              >
+                <Text style={[styles.outlineText, { color: theme.text }]}>Cabut Semua Perangkat Terpercaya</Text>
+              </TouchableOpacity>
+            )}
+          </>
         )}
       </View>
 
@@ -190,7 +200,7 @@ export function ProfilScreen() {
             style={[styles.primaryBtn, { backgroundColor: theme.primary, opacity: submittingJit ? 0.7 : 1 }]}
           >
             <Text style={{ color: theme.primaryText, fontWeight: '700', fontSize: 13 }}>
-              {submittingJit ? 'Mengirim...' : 'Kirim Pengajuan JIT'}
+              {submittingJit ? 'Mengirim...' : 'Kirim Pengajuan'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -199,10 +209,15 @@ export function ProfilScreen() {
       {canManage && (
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>
-            User Online ({onlineUsers.length})
+            Pengguna Aktif ({onlineUsers.length})
           </Text>
-          {onlineUsers.length === 0 ? (
-            <Text style={[styles.muted, { color: theme.textMuted }]}>Belum ada sesi online tercatat.</Text>
+          {refreshing ? (
+            <View style={{ gap: 8 }}>
+              <SkeletonBox width="88%" height={13} borderRadius={5} />
+              <SkeletonBox width="68%" height={13} borderRadius={5} />
+            </View>
+          ) : onlineUsers.length === 0 ? (
+            <Text style={[styles.muted, { color: theme.textMuted }]}>Belum ada pengguna aktif tercatat.</Text>
           ) : (
             onlineUsers.map((u) => (
               <Text key={u.id} style={[styles.muted, { color: theme.textMuted }]}>

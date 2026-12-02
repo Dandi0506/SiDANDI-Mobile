@@ -1,10 +1,11 @@
 import React from 'react'
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import { AppProvider, useApp } from './src/context/AppContext.tsx'
 import { TopBar } from './src/components/TopBar.tsx'
 import { BottomTabBar } from './src/components/BottomTabBar.tsx'
+import { AppBootSkeleton } from './src/components/Skeleton.tsx'
 import { LoginScreen } from './src/screens/LoginScreen.tsx'
 import { BerandaScreen } from './src/screens/BerandaScreen.tsx'
 import { ArsipScreen } from './src/screens/ArsipScreen.tsx'
@@ -17,9 +18,10 @@ function RootNavigator() {
 
   if (booting) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
-      </View>
+      <SafeAreaView style={[styles.safe, { backgroundColor: theme.surface }]} edges={['top', 'bottom']}>
+        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+        <AppBootSkeleton />
+      </SafeAreaView>
     )
   }
 

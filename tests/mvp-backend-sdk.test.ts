@@ -180,4 +180,41 @@ describe('SiDANDI Mobile MVP Backend SDK', () => {
     assert.equal(calls[1].url, 'https://sidandi.example.com/api/profile/2fa/disable')
     assert.deepEqual(calls[1].body, { currentPassword: 'rahasia123' })
   })
+
+  it('menyimpan dan menghapus nomor WhatsApp & izin peran TA lewat PUT /api/employees/:id', async () => {
+    const calls: Array<{ url: string; method: string; body: Record<string, unknown> }> = []
+    const sdk = createSiDandiMobileSdk({
+      baseUrl: 'https://sidandi.example.com',
+      getToken: () => 'sd_dev',
+      getCompanyId: () => 'nkp',
+      fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>
+        calls.push({ url: String(url), method: String(init?.method || 'GET'), body })
+        return jsonResponse({ ok: true, employee: { id: 42, ...body } })
+      }) as typeof fetch,
+    })
+
+    await sdk.directory.updateEmployeeContact({
+      employee: {
+        id: 42,
+        kodeUnik: 'TA-042',
+        nama: 'Budi Santoso',
+        nip: '12345',
+        jabatan: 'Tenaga Ahli Sipil',
+        unit: 'Teknik',
+        status: 'Aktif',
+        placeholders: { existing: 'ok' },
+      },
+      whatsapp: '6281234567890',
+      allowedRoles: ['dev', 'admin'],
+    })
+
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].url, 'https://sidandi.example.com/api/employees/42')
+    assert.equal(calls[0].method, 'PUT')
+    const ph = calls[0].body.placeholders as Record<string, string>
+    assert.equal(ph.existing, 'ok')
+    assert.equal(ph.whatsapp, '6281234567890')
+    assert.equal(ph.whatsapp_roles, 'dev,admin')
+  })
 })
