@@ -5,6 +5,7 @@ import type {
   EmployeeStatus,
   OnlineUserItem,
   ProjectItem,
+  RegisteredAccountItem,
 } from '../api/types.ts'
 
 export interface ListEmployeesParams {
@@ -97,6 +98,14 @@ export function createDirectoryService(client: SiDandiApiClient) {
         { method: 'GET' }
       )
       return Array.isArray(data.users) ? data.users : []
+    },
+
+    async listAccounts(): Promise<RegisteredAccountItem[]> {
+      const data = await client.requestJson<{ ok: boolean; accounts?: RegisteredAccountItem[] }>(
+        '/api/accounts',
+        { method: 'GET' }
+      )
+      return Array.isArray(data.accounts) ? data.accounts : []
     },
 
     async sendHeartbeat(page: string): Promise<void> {

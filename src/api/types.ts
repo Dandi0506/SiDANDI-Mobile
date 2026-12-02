@@ -204,6 +204,13 @@ export interface OnlineUserItem {
   lastSeen: number
 }
 
+export interface RegisteredAccountItem {
+  username: string
+  role: UserRole | string
+  namaLengkap?: string
+  createdAt?: string | null
+}
+
 export interface UserProfile {
   username: string
   role: UserRole

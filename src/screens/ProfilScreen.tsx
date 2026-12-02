@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Alert,
   RefreshControl,
@@ -12,7 +12,7 @@ import {
 } from 'react-native'
 import { useApp } from '../context/AppContext.tsx'
 import { SkeletonBox } from '../components/Skeleton.tsx'
-import type { OnlineUserItem, User2faStatus } from '../index.ts'
+import type { OnlineUserItem, RegisteredAccountItem, User2faStatus } from '../index.ts'
 import { JIT_PRESET_MINUTES } from '../config/env.ts'
 import { secureStorage } from '../storage/secureStorage.ts'
 import { formatDateTimeShort } from '../utils/fileActions.ts'
@@ -28,12 +28,14 @@ export function ProfilScreen() {
     activeCompanyId,
     effectiveRole,
     canManage,
+    isDev,
     logout,
   } = useApp()
 
   const [refreshing, setRefreshing] = useState(false)
   const [twoFa, setTwoFa] = useState<User2faStatus | null>(null)
   const [onlineUsers, setOnlineUsers] = useState<OnlineUserItem[]>([])
+  const [accounts, setAccounts] = useState<RegisteredAccountItem[]>([])
 
   // Form Pengajuan JIT Admin Sementara (untuk baseRole === 'user')
   const [jitMinutes, setJitMinutes] = useState<number>(60)
@@ -47,16 +49,77 @@ export function ProfilScreen() {
   const loadData = useCallback(async () => {
     setRefreshing(true)
     try {
-      const [status2fa, online] = await Promise.all([
+      const [status2fa, online, accList] = await Promise.all([
         sdk.profile.get2faStatus().catch(() => null),
         canManage ? sdk.directory.listOnlineUsers().catch(() => []) : Promise.resolve([]),
+        isDev ? sdk.directory.listAccounts().catch(() => []) : Promise.resolve([]),
       ])
       setTwoFa(status2fa)
       setOnlineUsers(online)
+      setAccounts(accList)
     } finally {
       setRefreshing(false)
     }
-  }, [sdk, canManage])
+  }, [sdk, canManage, isDev])
+
+  const userPresenceList = useMemo(() => {
+    const onlineByUsername = new Map<string, OnlineUserItem>()
+    for (const u of onlineUsers) {
+      const key = String(u.username || '').toLowerCase()
+      const existing = onlineByUsername.get(key)
+      if (!existing || (u.lastSeen || 0) > (existing.lastSeen || 0)) {
+        onlineByUsername.set(key, u)
+      }
+    }
+
+    const merged = new Map<
+      string,
+      {
+        username: string
+        namaLengkap: string
+        role: string
+        isOnline: boolean
+        page?: string
+        lastSeen?: number
+      }
+    >()
+
+    for (const acc of accounts) {
+      const key = String(acc.username || '').toLowerCase()
+      const live = onlineByUsername.get(key)
+      merged.set(key, {
+        username: acc.username,
+        namaLengkap: acc.namaLengkap || acc.username,
+        role: String(acc.role || 'user'),
+        isOnline: Boolean(live),
+        page: live?.page,
+        lastSeen: live?.lastSeen,
+      })
+    }
+
+    for (const [key, live] of onlineByUsername.entries()) {
+      if (!merged.has(key)) {
+        merged.set(key, {
+          username: live.username,
+          namaLengkap: live.username,
+          role: String(live.role || 'user'),
+          isOnline: true,
+          page: live.page,
+          lastSeen: live.lastSeen,
+        })
+      }
+    }
+
+    return Array.from(merged.values()).sort((a, b) => {
+      if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1
+      return a.username.localeCompare(b.username, 'id')
+    })
+  }, [accounts, onlineUsers])
+
+  const onlineCount = useMemo(
+    () => userPresenceList.filter((u) => u.isOnline).length,
+    [userPresenceList]
+  )
 
   useEffect(() => {
     void loadData()
@@ -213,21 +276,49 @@ export function ProfilScreen() {
 
       {canManage && (
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>
-            Pengguna Aktif ({onlineUsers.length})
-          </Text>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              Status Pengguna ({onlineCount} Online / {userPresenceList.length} Total)
+            </Text>
+          </View>
           {refreshing ? (
             <View style={{ gap: 8 }}>
               <SkeletonBox width="88%" height={13} borderRadius={5} />
               <SkeletonBox width="68%" height={13} borderRadius={5} />
             </View>
-          ) : onlineUsers.length === 0 ? (
-            <Text style={[styles.muted, { color: theme.textMuted }]}>Belum ada pengguna aktif tercatat.</Text>
+          ) : userPresenceList.length === 0 ? (
+            <Text style={[styles.muted, { color: theme.textMuted }]}>Belum ada pengguna tercatat.</Text>
           ) : (
-            onlineUsers.map((u) => (
-              <Text key={u.id} style={[styles.muted, { color: theme.textMuted }]}>
-                ● {u.username} ({String(u.role).toUpperCase()}) · #{u.page} · {formatDateTimeShort(u.lastSeen)}
-              </Text>
+            userPresenceList.map((u) => (
+              <View key={u.username} style={[styles.userRow, { borderTopColor: theme.border }]}>
+                <View style={styles.userLeft}>
+                  <View
+                    style={[
+                      styles.presenceDot,
+                      { backgroundColor: u.isOnline ? theme.success : theme.textMuted },
+                    ]}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.userName, { color: theme.text }]} numberOfLines={1}>
+                      {u.namaLengkap} (@{u.username})
+                    </Text>
+                    <Text style={[styles.userMeta, { color: theme.textMuted }]} numberOfLines={1}>
+                      {u.role.toUpperCase()}
+                      {u.isOnline
+                        ? ` · #${u.page || 'beranda'} · ${formatDateTimeShort(u.lastSeen)}`
+                        : ' · Tidak aktif'}
+                    </Text>
+                  </View>
+                </View>
+                <Text
+                  style={[
+                    styles.presenceLabel,
+                    { color: u.isOnline ? theme.success : theme.textMuted },
+                  ]}
+                >
+                  {u.isOnline ? 'Online' : 'Offline'}
+                </Text>
+              </View>
             ))
           )}
         </View>
@@ -256,6 +347,19 @@ const styles = StyleSheet.create({
   muted: { fontSize: 12.5, lineHeight: 18 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   redDot: { width: 8, height: 8, borderRadius: 4 },
+  userRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+  },
+  userLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
+  presenceDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
+  userName: { fontSize: 13, fontWeight: '600' },
+  userMeta: { fontSize: 11.5, marginTop: 1 },
+  presenceLabel: { fontSize: 11.5, fontWeight: '700', flexShrink: 0 },
   presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   presetChip: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13 },
