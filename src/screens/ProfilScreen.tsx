@@ -331,7 +331,7 @@ export function ProfilScreen() {
             </View>
             {session?.requires2faSetup && !twoFa?.enabled ? (
               <Text style={[styles.muted, { color: theme.warning }]}>
-                Kebijakan peran Anda mewajibkan 2FA. Silakan aktifkan melalui menu Profil di SiDANDI Web.
+                Kebijakan peran Anda mewajibkan 2FA. Ketuk Aktifkan 2FA di bawah untuk menyiapkannya langsung di aplikasi ini.
               </Text>
             ) : null}
             <View style={styles.rowBetween}>

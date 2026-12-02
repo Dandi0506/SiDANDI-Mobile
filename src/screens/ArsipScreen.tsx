@@ -220,11 +220,12 @@ export function ArsipScreen() {
           sortedItems.map((doc) => (
             <TouchableOpacity
               key={doc.id}
+              activeOpacity={0.78}
               onPress={() => {
                 setRequestNote('')
                 setSelectedDoc(doc)
               }}
-              style={[styles.card, { borderBottomColor: theme.border }]}
+              style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
             >
               <View style={styles.rowBetween}>
                 <Text style={[styles.docTitle, { color: theme.text }]} numberOfLines={2}>
@@ -367,9 +368,14 @@ const styles = StyleSheet.create({
   chips: { gap: 6, paddingBottom: 2 },
   chip: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5 },
   chipText: { fontSize: 11.5, fontWeight: '600' },
-  listContent: { paddingHorizontal: 18, paddingBottom: 20 },
+  listContent: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 24, gap: 10 },
   empty: { textAlign: 'center', marginTop: 32, fontSize: 13 },
-  card: { paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, gap: 6 },
+  card: {
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    gap: 8,
+  },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   docTitle: { flex: 1, fontSize: 13.5, fontWeight: '600', letterSpacing: -0.1 },
   badge: { paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 5 },

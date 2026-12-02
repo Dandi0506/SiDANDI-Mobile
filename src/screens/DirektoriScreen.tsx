@@ -335,7 +335,7 @@ export function DirektoriScreen() {
               const canContactWa = Boolean(waNumber) && (isDev || allowedRoles.includes(effectiveRole))
 
               return (
-                <View key={e.id} style={[styles.rowItem, { borderBottomColor: theme.border }]}>
+                <View key={e.id} style={[styles.rowItem, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <View style={styles.rowBetween}>
                     <Text style={[styles.itemTitle, { color: theme.text }]}>{e.nama}</Text>
                     <View
@@ -421,7 +421,7 @@ export function DirektoriScreen() {
           filteredAndSortedProjects.map((p) => {
             const clampedProgress = Math.min(100, Math.max(0, Math.round(Number(p.progres) || 0)))
             return (
-              <View key={p.id} style={[styles.rowItem, { borderBottomColor: theme.border }]}>
+              <View key={p.id} style={[styles.rowItem, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <View style={styles.rowBetween}>
                   <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={2}>
                     {p.kode} — {p.nama}
@@ -560,9 +560,14 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     fontSize: 13.5,
   },
-  content: { paddingHorizontal: 18, paddingBottom: 20 },
+  content: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 24, gap: 10 },
   empty: { textAlign: 'center', marginTop: 32, fontSize: 13 },
-  rowItem: { paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, gap: 5 },
+  rowItem: {
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    gap: 6,
+  },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   itemTitle: { flex: 1, fontSize: 13.5, fontWeight: '600', letterSpacing: -0.1 },
   badge: { paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 5 },

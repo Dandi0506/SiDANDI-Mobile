@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
 import { useApp } from '../context/AppContext.tsx'
 import { CardListSkeleton } from '../components/Skeleton.tsx'
 import { SortBar, type SortOption } from '../components/SortBar.tsx'
@@ -411,9 +412,15 @@ export function ApprovalScreen() {
 
         {subTab === 'arsip' &&
           (sortedArchiveReqs.length === 0 ? (
-            <Text style={[styles.empty, { color: theme.textMuted }]}>
-              Tidak ada permintaan akses arsip masuk.
-            </Text>
+            <View style={styles.emptyWrap}>
+              <View style={[styles.emptyIconBox, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
+                <Ionicons name="checkmark-done-outline" size={26} color={theme.textMuted} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>Semua Permintaan Selesai</Text>
+              <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
+                Belum ada permintaan akses arsip masuk yang perlu ditinjau saat ini.
+              </Text>
+            </View>
           ) : (
             sortedArchiveReqs.map((r) => (
               <View key={r.requestId} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -449,9 +456,15 @@ export function ApprovalScreen() {
         {subTab === 'jit' &&
           isDev &&
           (sortedElevations.length === 0 ? (
-            <Text style={[styles.empty, { color: theme.textMuted }]}>
-              Tidak ada pengajuan Admin Sementara.
-            </Text>
+            <View style={styles.emptyWrap}>
+              <View style={[styles.emptyIconBox, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
+                <Ionicons name="shield-checkmark-outline" size={26} color={theme.textMuted} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>Tidak Ada Pengajuan</Text>
+              <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
+                Belum ada pengajuan akses Admin Sementara yang menunggu persetujuan.
+              </Text>
+            </View>
           ) : (
             sortedElevations.map((e) => (
               <View key={e.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -533,9 +546,15 @@ export function ApprovalScreen() {
 
         {subTab === 'kso' &&
           (sortedKsoLoans.length === 0 ? (
-            <Text style={[styles.empty, { color: theme.textMuted }]}>
-              Tidak ada data peminjaman tenaga ahli KSO.
-            </Text>
+            <View style={styles.emptyWrap}>
+              <View style={[styles.emptyIconBox, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
+                <Ionicons name="people-outline" size={26} color={theme.textMuted} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>Belum Ada Data KSO</Text>
+              <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
+                Tidak ada peminjaman tenaga ahli antar perusahaan yang aktif atau menunggu.
+              </Text>
+            </View>
           ) : (
             sortedKsoLoans.map((l) => (
               <View key={l.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -628,7 +647,34 @@ const styles = StyleSheet.create({
   redBadgeText: { fontSize: 9.5, fontWeight: '700' },
   sortWrap: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 4 },
   content: { paddingHorizontal: 18, paddingVertical: 10, gap: 10 },
-  empty: { textAlign: 'center', marginTop: 32, fontSize: 13 },
+  emptyWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 44,
+    paddingHorizontal: 24,
+    gap: 8,
+  },
+  emptyIconBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  emptyTitle: {
+    fontSize: 14.5,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+    textAlign: 'center',
+  },
+  emptyDesc: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    textAlign: 'center',
+    maxWidth: 280,
+  },
   card: { padding: 14, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, gap: 7 },
   subCard: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, marginTop: 4, gap: 3 },
   title: { fontSize: 13.5, fontWeight: '600', letterSpacing: -0.1 },
