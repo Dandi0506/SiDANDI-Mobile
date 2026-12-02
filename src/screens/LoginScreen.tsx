@@ -1,0 +1,271 @@
+import React, { useState } from 'react'
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
+import { useApp } from '../context/AppContext.tsx'
+import { ApiError } from '../index.ts'
+import { secureStorage } from '../storage/secureStorage.ts'
+
+export function LoginScreen() {
+  const { theme, sdk, apiBaseUrl, setApiBaseUrl, completeLogin, sessionNotice, clearSessionNotice } = useApp()
+
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+
+  // Step 2FA TOTP
+  const [needs2fa, setNeeds2fa] = useState(false)
+  const [totpMessage, setTotpMessage] = useState('')
+  const [allowTrustDevice, setAllowTrustDevice] = useState(false)
+  const [trustDays, setTrustDays] = useState(30)
+  const [totpCode, setTotpCode] = useState('')
+  const [trustDevice, setTrustDevice] = useState(true)
+
+  // Server URL config
+  const [showServerConfig, setShowServerConfig] = useState(false)
+  const [serverUrlDraft, setServerUrlDraft] = useState(apiBaseUrl)
+
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleSubmit() {
+    setError('')
+    clearSessionNotice()
+    if (!username.trim() || !password) {
+      setError('Username dan password wajib diisi.')
+      return
+    }
+    if (needs2fa && totpCode.trim().length < 6) {
+      setError('Masukkan kode 6 digit dari aplikasi Authenticator.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      const savedDeviceToken = await secureStorage.getDeviceToken()
+      const res = await sdk.auth.login({
+        username: username.trim(),
+        password,
+        deviceToken: savedDeviceToken || undefined,
+        totpCode: needs2fa ? totpCode.trim() : undefined,
+        trustDevice: needs2fa && allowTrustDevice ? trustDevice : false,
+      })
+
+      if (!res.ok && res.require2fa) {
+        setNeeds2fa(true)
+        setTotpMessage(res.message)
+        setAllowTrustDevice(res.allowTrustDevice)
+        setTrustDays(res.trustDays)
+        return
+      }
+
+      if (res.ok) {
+        await completeLogin(
+          {
+            token: res.token,
+            username: res.username,
+            role: res.role,
+            namaLengkap: res.namaLengkap,
+            requires2faSetup: res.requires2faSetup,
+          },
+          res.deviceToken
+        )
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message)
+      } else {
+        setError('Gagal terhubung ke server SiDANDI. Periksa koneksi atau alamat server.')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSaveServerUrl() {
+    const clean = serverUrlDraft.trim().replace(/\/+$/, '')
+    if (!/^https?:\/\//i.test(clean)) {
+      setError('Alamat server harus diawali http:// atau https://')
+      return
+    }
+    await setApiBaseUrl(clean)
+    setShowServerConfig(false)
+    setError('')
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.root, { backgroundColor: theme.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={styles.header}>
+          <View style={[styles.logoBox, { backgroundColor: theme.primary }]}>
+            <Ionicons name="document-text-outline" size={28} color={theme.primaryText} />
+          </View>
+          <Text style={[styles.title, { color: theme.text }]}>SiDANDI Mobile</Text>
+          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+            Akses cepat Arsip, Approval, &amp; Direktori
+          </Text>
+        </View>
+
+        {sessionNotice ? (
+          <View style={[styles.alertBox, { borderColor: theme.warning, backgroundColor: theme.card }]}>
+            <Text style={[styles.alertText, { color: theme.warning }]}>{sessionNotice}</Text>
+          </View>
+        ) : null}
+
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          {!needs2fa ? (
+            <>
+              <Text style={[styles.label, { color: theme.textMuted }]}>Username</Text>
+              <TextInput
+                value={username}
+                onChangeText={setUsername}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="Masukkan username"
+                placeholderTextColor={theme.textMuted}
+                style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+              />
+
+              <Text style={[styles.label, { color: theme.textMuted }]}>Password</Text>
+              <View style={[styles.passRow, { borderColor: theme.border, backgroundColor: theme.background }]}>
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  placeholder="Masukkan password"
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.passInput, { color: theme.text }]}
+                />
+                <TouchableOpacity onPress={() => setShowPassword((v) => !v)} style={styles.eyeBtn}>
+                  <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={theme.textMuted} />
+                </TouchableOpacity>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={[styles.totpTitle, { color: theme.text }]}>Verifikasi 2FA (TOTP)</Text>
+              <Text style={[styles.totpMsg, { color: theme.textMuted }]}>{totpMessage}</Text>
+              <TextInput
+                value={totpCode}
+                onChangeText={setTotpCode}
+                keyboardType="number-pad"
+                maxLength={6}
+                placeholder="000000"
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.input,
+                  styles.otpInput,
+                  { color: theme.text, borderColor: theme.border, backgroundColor: theme.background },
+                ]}
+              />
+              {allowTrustDevice && (
+                <View style={styles.trustRow}>
+                  <Text style={[styles.trustText, { color: theme.text }]}>
+                    Percayai perangkat ini ({trustDays} hari)
+                  </Text>
+                  <Switch value={trustDevice} onValueChange={setTrustDevice} />
+                </View>
+              )}
+              <TouchableOpacity
+                onPress={() => {
+                  setNeeds2fa(false)
+                  setTotpCode('')
+                  setError('')
+                }}
+              >
+                <Text style={[styles.backLink, { color: theme.primary }]}>← Kembali ke form login</Text>
+              </TouchableOpacity>
+            </>
+          )}
+
+          {error ? <Text style={[styles.errText, { color: theme.danger }]}>{error}</Text> : null}
+
+          <TouchableOpacity
+            disabled={busy}
+            onPress={() => void handleSubmit()}
+            style={[styles.submitBtn, { backgroundColor: theme.primary, opacity: busy ? 0.7 : 1 }]}
+          >
+            {busy ? (
+              <ActivityIndicator color={theme.primaryText} />
+            ) : (
+              <Text style={[styles.submitText, { color: theme.primaryText }]}>
+                {needs2fa ? 'Verifikasi & Masuk' : 'Masuk'}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity onPress={() => setShowServerConfig((v) => !v)} style={styles.serverToggle}>
+          <Ionicons name="server-outline" size={14} color={theme.textMuted} />
+          <Text style={[styles.serverToggleText, { color: theme.textMuted }]}>
+            Server: {apiBaseUrl}
+          </Text>
+        </TouchableOpacity>
+
+        {showServerConfig && (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.label, { color: theme.textMuted }]}>Alamat Backend SiDANDI</Text>
+            <TextInput
+              value={serverUrlDraft}
+              onChangeText={setServerUrlDraft}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="https://sidandi.onrender.com"
+              placeholderTextColor={theme.textMuted}
+              style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+            />
+            <TouchableOpacity
+              onPress={() => void handleSaveServerUrl()}
+              style={[styles.secondaryBtn, { borderColor: theme.border }]}
+            >
+              <Text style={[styles.secondaryBtnText, { color: theme.text }]}>Simpan Alamat Server</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  )
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  scroll: { flexGrow: 1, justifyContent: 'center', padding: 20, gap: 16 },
+  header: { alignItems: 'center', gap: 6, marginBottom: 4 },
+  logoBox: { width: 54, height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 22, fontWeight: '700' },
+  subtitle: { fontSize: 13 },
+  alertBox: { padding: 12, borderRadius: 10, borderWidth: 1 },
+  alertText: { fontSize: 12.5, lineHeight: 18 },
+  card: { borderRadius: 14, borderWidth: 1, padding: 16, gap: 10 },
+  label: { fontSize: 12, fontWeight: '600' },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
+  passRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10 },
+  passInput: { flex: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
+  eyeBtn: { paddingHorizontal: 12, paddingVertical: 10 },
+  totpTitle: { fontSize: 15, fontWeight: '700' },
+  totpMsg: { fontSize: 12.5, lineHeight: 18 },
+  otpInput: { textAlign: 'center', fontSize: 22, letterSpacing: 6, fontWeight: '700' },
+  trustRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  trustText: { fontSize: 13 },
+  backLink: { fontSize: 12.5, fontWeight: '600', marginTop: 2 },
+  errText: { fontSize: 12.5, fontWeight: '500' },
+  submitBtn: { borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
+  submitText: { fontSize: 14, fontWeight: '700' },
+  serverToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  serverToggleText: { fontSize: 12 },
+  secondaryBtn: { borderWidth: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
+  secondaryBtnText: { fontSize: 13, fontWeight: '600' },
+})

@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "SiDANDI Mobile",
+    "slug": "sidandi-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "id.sidandi.mobile"
+    },
+    "android": {
+      "package": "id.sidandi.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#0b1120"
+      }
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}

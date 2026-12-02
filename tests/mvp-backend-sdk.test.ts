@@ -1,0 +1,147 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { ApiError, createSiDandiMobileSdk } from '../src/index.ts'
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+describe('SiDANDI Mobile MVP Backend SDK', () => {
+  it('menyisipkan Authorization Bearer dan X-Company-Id pada request terproteksi', async () => {
+    let capturedUrl = ''
+    let capturedHeaders: Record<string, string> = {}
+
+    const sdk = createSiDandiMobileSdk({
+      baseUrl: 'https://sidandi.example.com/',
+      getToken: () => 'sd_token_123',
+      getCompanyId: () => 'phl',
+      fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+        capturedUrl = String(url)
+        capturedHeaders = (init?.headers ?? {}) as Record<string, string>
+        return jsonResponse({ ok: true, items: [] })
+      }) as typeof fetch,
+    })
+
+    const items = await sdk.archive.list({ q: 'DED', docType: 'Referensi', mineOnly: true })
+    assert.deepEqual(items, [])
+    assert.equal(capturedUrl, 'https://sidandi.example.com/api/archive?q=DED&docType=Referensi&mine=1')
+    assert.equal(capturedHeaders['Authorization'], 'Bearer sd_token_123')
+    assert.equal(capturedHeaders['X-Company-Id'], 'phl')
+  })
+
+  it('mendukung alur login 2 tahap (require2fa -> verifikasi totpCode + trustDevice)', async () => {
+    let step = 0
+    const sdk = createSiDandiMobileSdk({
+      baseUrl: 'https://sidandi.example.com',
+      getToken: () => null,
+      fetchImpl: (async (_url: string | URL | Request, init?: RequestInit) => {
+        step += 1
+        const payload = JSON.parse(String(init?.body || '{}'))
+        if (step === 1) {
+          assert.equal(payload.username, 'dev')
+          return jsonResponse({
+            ok: false,
+            require2fa: true,
+            allowTrustDevice: true,
+            trustDays: 30,
+            message: 'Masukkan kode 6 digit.',
+          })
+        }
+        assert.equal(payload.totpCode, '123456')
+        assert.equal(payload.trustDevice, true)
+        return jsonResponse({
+          ok: true,
+          token: 'sd_new_token',
+          username: 'dev',
+          role: 'dev',
+          namaLengkap: 'Developer',
+          requires2faSetup: false,
+          deviceToken: 'dev_trusted_xyz',
+        })
+      }) as typeof fetch,
+    })
+
+    const first = await sdk.auth.login({ username: 'dev', password: 'secret' })
+    assert.equal(first.ok, false)
+    if (!first.ok) assert.equal(first.require2fa, true)
+
+    const second = await sdk.auth.login({
+      username: 'dev',
+      password: 'secret',
+      totpCode: '123456',
+      trustDevice: true,
+    })
+    assert.equal(second.ok, true)
+    if (second.ok) {
+      assert.equal(second.token, 'sd_new_token')
+      assert.equal(second.deviceToken, 'dev_trusted_xyz')
+    }
+  })
+
+  it('memicu onSessionExpired dan melempar ApiError(401) saat sesi digantikan perangkat lain', async () => {
+    let expiredCalled = false
+    const sdk = createSiDandiMobileSdk({
+      baseUrl: 'https://sidandi.example.com',
+      getToken: () => 'sd_old_token',
+      onSessionExpired: () => {
+        expiredCalled = true
+      },
+      fetchImpl: (async () =>
+        jsonResponse({ error: 'Sesi tidak valid atau sudah berakhir.' }, 401)) as typeof fetch,
+    })
+
+    await assert.rejects(
+      () => sdk.company.getContext(),
+      (err: unknown) => err instanceof ApiError && err.status === 401
+    )
+    assert.equal(expiredCalled, true)
+  })
+
+  it('mengirim payload approval JIT (clamp menit 1..1440) dan KSO dengan tepat', async () => {
+    const calls: Array<{ url: string; method: string; body: Record<string, unknown> }> = []
+    const sdk = createSiDandiMobileSdk({
+      baseUrl: 'https://sidandi.example.com',
+      getToken: () => 'sd_dev',
+      getCompanyId: () => 'nkp',
+      fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+        calls.push({
+          url: String(url),
+          method: String(init?.method || 'GET'),
+          body: JSON.parse(String(init?.body || '{}')),
+        })
+        return jsonResponse({ ok: true })
+      }) as typeof fetch,
+    })
+
+    await sdk.approval.resolveElevation({ id: 'el-1', action: 'approve', approvedMinutes: 9999 })
+    await sdk.approval.resolveKsoLoan('loan-1', 'approve')
+
+    assert.equal(calls.length, 2)
+    assert.equal(calls[0].url, 'https://sidandi.example.com/api/auth/elevations/el-1')
+    assert.equal(calls[0].method, 'PATCH')
+    assert.deepEqual(calls[0].body, { action: 'approve', approvedMinutes: 1440 })
+
+    assert.equal(calls[1].url, 'https://sidandi.example.com/api/employees/loans/loan-1')
+    assert.deepEqual(calls[1].body, { action: 'approve' })
+  })
+
+  it('mengunduh pratinjau PDF biner dari /api/archive/:id/preview', async () => {
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46]) // %PDF
+    const sdk = createSiDandiMobileSdk({
+      baseUrl: 'https://sidandi.example.com',
+      getToken: () => 'sd_user',
+      fetchImpl: (async () =>
+        new Response(pdfBytes, {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf' },
+        })) as typeof fetch,
+    })
+
+    const res = await sdk.archive.getPreviewPdf('arc-99')
+    assert.equal(res.contentType, 'application/pdf')
+    assert.equal(res.buffer.byteLength, 4)
+  })
+})
