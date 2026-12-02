@@ -18,6 +18,7 @@ export function createAuthService(client: SiDandiApiClient) {
         body: {
           username: payload.username.trim(),
           password: payload.password,
+          clientType: payload.clientType ?? 'mobile',
           ...(payload.totpCode ? { totpCode: payload.totpCode.trim() } : {}),
           ...(payload.deviceToken ? { deviceToken: payload.deviceToken.trim() } : {}),
           ...(payload.trustDevice ? { trustDevice: true } : {}),

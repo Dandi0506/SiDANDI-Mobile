@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { AppState } from 'react-native'
 import { createSiDandiMobileSdk, type CompanyContextResponse, type CompanyId, type SiDandiMobileSdk, type UserRole } from '../index.ts'
 import { DEFAULT_API_BASE_URL } from '../config/env.ts'
 import { secureStorage, type StoredSession } from '../storage/secureStorage.ts'
@@ -58,7 +59,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPendingApprovalCount(0)
     await secureStorage.clearSession()
     setSessionNotice(
-      'Sesi Anda telah berakhir atau digantikan oleh sesi masuk dari perangkat lain. Silakan masuk kembali.'
+      'Sesi mobile Anda telah berakhir atau digantikan oleh sesi masuk dari perangkat mobile lain. Silakan masuk kembali.'
     )
   }, [])
 
@@ -125,6 +126,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [booting, session?.token, refreshCompanyContext])
 
+  // Kirim heartbeat berkala & saat pindah tab agar pengguna Mobile tercatat Online di Status Pengguna
+  useEffect(() => {
+    if (booting || !session?.token) return
+
+    let active = true
+    const ping = () => {
+      if (!active || !tokenRef.current) return
+      void sdk.directory.sendHeartbeat(`mobile:${activeTab}`).catch(() => {})
+    }
+
+    ping()
+    const interval = setInterval(ping, 30_000)
+
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (!tokenRef.current) return
+      if (nextState === 'active') {
+        ping()
+      } else if (nextState === 'background' || nextState === 'inactive') {
+        void sdk.directory.sendOffline().catch(() => {})
+      }
+    })
+
+    return () => {
+      active = false
+      clearInterval(interval)
+      sub.remove()
+    }
+  }, [booting, session?.token, activeTab, sdk])
+
   const setApiBaseUrl = useCallback(
     async (url: string) => {
       const clean = url.trim().replace(/\/+$/, '')
@@ -151,6 +181,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      await sdk.directory.sendOffline().catch(() => {})
       await sdk.auth.logout()
     } catch {
       // Tetap lanjut hapus sesi lokal meski server offline

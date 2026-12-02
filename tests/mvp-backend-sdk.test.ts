@@ -42,6 +42,7 @@ describe('SiDANDI Mobile MVP Backend SDK', () => {
         const payload = JSON.parse(String(init?.body || '{}'))
         if (step === 1) {
           assert.equal(payload.username, 'dev')
+          assert.equal(payload.clientType, 'mobile')
           return jsonResponse({
             ok: false,
             require2fa: true,

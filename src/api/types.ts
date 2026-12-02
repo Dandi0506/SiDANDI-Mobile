@@ -21,6 +21,7 @@ export interface HealthResponse {
 export interface LoginRequest {
   username: string
   password: string
+  clientType?: 'web' | 'mobile'
   totpCode?: string
   deviceToken?: string
   trustDevice?: boolean
