@@ -50,7 +50,7 @@ export class SiDandiApiClient {
     this.getCompanyId = config.getCompanyId
     this.onSessionExpired = config.onSessionExpired
     this.defaultTimeoutMs = config.timeoutMs ?? 20_000
-    this.fetchImpl = config.fetchImpl ?? globalThis.fetch
+    this.fetchImpl = config.fetchImpl ?? ((input, init) => globalThis.fetch(input, init))
   }
 
   private async buildHeaders(opts: RequestOptions, isJsonBody: boolean): Promise<Record<string, string>> {
