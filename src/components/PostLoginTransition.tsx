@@ -1,127 +1,236 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native'
-import type { StoredSession } from '../storage/secureStorage.ts'
+import React, { useEffect, useRef } from 'react'
+import { Animated, BackHandler, Easing, StyleSheet, Text, View } from 'react-native'
+import type { UserRole } from '../index.ts'
 import type { ThemePalette } from '../theme/colors.ts'
+import { SkeletonBox } from './Skeleton.tsx'
 
 interface PostLoginTransitionProps {
-  session: StoredSession
+  role: UserRole
+  companyName?: string | null
+  isReady: boolean
   theme: ThemePalette
   onComplete: () => void
-  durationMs?: number
-}
-
-const STAGES = [
-  'Memverifikasi sesi…',
-  'Menyiapkan ruang kerja…',
-  'Selesai',
-] as const
-
-function getRoleLabel(role: string): string {
-  const r = role.toLowerCase()
-  if (r === 'dev') return 'Developer'
-  if (r === 'admin') return 'Administrator'
-  return 'Operator'
+  minDurationMs?: number
+  maxWaitMs?: number
 }
 
 export function PostLoginTransition({
-  session,
+  role,
+  companyName,
+  isReady,
   theme,
   onComplete,
-  durationMs = 3500,
+  minDurationMs = 750,
+  maxWaitMs = 2400,
 }: PostLoginTransitionProps) {
   const doneRef = useRef(false)
-  const [stageIdx, setStageIdx] = useState(0)
-  const progressAnim = useRef(new Animated.Value(0)).current
-  const opacityAnim = useRef(new Animated.Value(0)).current
+  const exitingRef = useRef(false)
+  const minElapsedRef = useRef(false)
+  const readyRef = useRef(isReady)
+  readyRef.current = isReady
 
-  useEffect(() => {
-    const safeDuration = Math.max(1200, durationMs)
-    const exitLeadMs = 320
+  const overlayOpacity = useRef(new Animated.Value(1)).current
+  const headerOpacity = useRef(new Animated.Value(0)).current
+  const headerTranslateY = useRef(new Animated.Value(12)).current
+  const bodyOpacity = useRef(new Animated.Value(0)).current
+  const spinValue = useRef(new Animated.Value(0)).current
 
-    Animated.timing(opacityAnim, {
-      toValue: 1,
-      duration: 240,
+  const triggerExit = useRef(() => {
+    if (exitingRef.current || doneRef.current) return
+    exitingRef.current = true
+    Animated.timing(overlayOpacity, {
+      toValue: 0,
+      duration: 260,
       easing: Easing.out(Easing.ease),
       useNativeDriver: true,
-    }).start()
-
-    Animated.timing(progressAnim, {
-      toValue: 1,
-      duration: Math.max(800, safeDuration - exitLeadMs),
-      easing: Easing.bezier(0.25, 0.8, 0.25, 1),
-      useNativeDriver: false,
-    }).start()
-
-    const t1 = setTimeout(() => setStageIdx(1), Math.round(safeDuration * 0.38))
-    const t2 = setTimeout(() => setStageIdx(2), Math.round(safeDuration * 0.82))
-    const tExit = setTimeout(() => {
-      Animated.timing(opacityAnim, {
-        toValue: 0,
-        duration: exitLeadMs,
-        easing: Easing.in(Easing.ease),
-        useNativeDriver: true,
-      }).start()
-    }, safeDuration - exitLeadMs)
-    const tDone = setTimeout(() => {
+    }).start(() => {
       if (doneRef.current) return
       doneRef.current = true
       onComplete()
-    }, safeDuration)
+    })
+  })
+
+  // Update closure ref agar selalu memakai onComplete terbaru
+  useEffect(() => {
+    triggerExit.current = () => {
+      if (exitingRef.current || doneRef.current) return
+      exitingRef.current = true
+      Animated.timing(overlayOpacity, {
+        toValue: 0,
+        duration: 260,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }).start(() => {
+        if (doneRef.current) return
+        doneRef.current = true
+        onComplete()
+      })
+    }
+  }, [onComplete, overlayOpacity])
+
+  // Cegah tombol Back Android kembali ke halaman sebelumnya selama transisi aktif
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true)
+    return () => sub.remove()
+  }, [])
+
+  // Animasi masuk header (fade-in + slide-up 300ms ease-out) & spinner loop
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(headerOpacity, {
+        toValue: 1,
+        duration: 300,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(headerTranslateY, {
+        toValue: 0,
+        duration: 300,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(bodyOpacity, {
+        toValue: 1,
+        duration: 340,
+        delay: 80,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }),
+    ]).start()
+
+    const spinAnim = Animated.loop(
+      Animated.timing(spinValue, {
+        toValue: 1,
+        duration: 900,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    )
+    spinAnim.start()
+
+    const minTimer = setTimeout(() => {
+      minElapsedRef.current = true
+      if (readyRef.current) {
+        triggerExit.current()
+      }
+    }, minDurationMs)
+
+    const maxTimer = setTimeout(() => {
+      triggerExit.current()
+    }, Math.max(minDurationMs + 200, maxWaitMs))
 
     return () => {
-      clearTimeout(t1)
-      clearTimeout(t2)
-      clearTimeout(tExit)
-      clearTimeout(tDone)
+      spinAnim.stop()
+      clearTimeout(minTimer)
+      clearTimeout(maxTimer)
     }
-  }, [durationMs, onComplete, opacityAnim, progressAnim])
+  }, [bodyOpacity, headerOpacity, headerTranslateY, maxWaitMs, minDurationMs, spinValue])
 
-  const displayName = session.namaLengkap?.trim() || session.username
-  const progressWidth = progressAnim.interpolate({
+  // Selesaikan transisi segera setelah data awal siap dan durasi minimum terpenuhi
+  useEffect(() => {
+    if (isReady && minElapsedRef.current) {
+      triggerExit.current()
+    }
+  }, [isReady])
+
+  const spinRotate = spinValue.interpolate({
     inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
+    outputRange: ['0deg', '360deg'],
   })
+
+  const roleText = role.toUpperCase()
+  const companyText = companyName?.trim() || 'Ruang Kerja SiDANDI'
 
   return (
     <Animated.View
       style={[
         styles.overlay,
-        { backgroundColor: theme.background, opacity: opacityAnim },
+        { backgroundColor: theme.background, opacity: overlayOpacity },
       ]}
       accessibilityRole="progressbar"
-      accessibilityLabel="Memuat ruang kerja SiDANDI"
+      accessibilityLabel="Menyiapkan ruang kerja SiDANDI"
     >
-      <View style={styles.panel}>
+      {/* 1. Header Identitas (Tengah Atas) */}
+      <Animated.View
+        style={[
+          styles.header,
+          {
+            opacity: headerOpacity,
+            transform: [{ translateY: headerTranslateY }],
+          },
+        ]}
+      >
         <View style={styles.brandRow}>
-          <Text style={[styles.wordmark, { color: theme.text }]}>SiDANDI</Text>
-          <Text style={[styles.subbrand, { color: theme.textMuted }]}>
-            Sistem Administrasi Dokumen
-          </Text>
-        </View>
-
-        <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-        <Text style={[styles.heading, { color: theme.text }]} numberOfLines={2}>
-          Selamat datang, {displayName}
-        </Text>
-        <Text style={[styles.roleLine, { color: theme.textMuted }]}>
-          {getRoleLabel(session.role)}
-        </Text>
-
-        <View style={styles.progressWrap}>
-          <View style={[styles.track, { backgroundColor: theme.border }]}>
-            <Animated.View
-              style={[
-                styles.fill,
-                { backgroundColor: theme.primary, width: progressWidth },
-              ]}
-            />
+          <Text style={[styles.brandText, { color: theme.text }]}>SiDANDI</Text>
+          <View style={[styles.mobileBadge, { backgroundColor: theme.primary }]}>
+            <Text style={[styles.mobileBadgeText, { color: theme.primaryText }]}>MOBILE</Text>
           </View>
-          <Text style={[styles.status, { color: theme.textMuted }]}>
-            {STAGES[stageIdx]}
-          </Text>
         </View>
-      </View>
+        <Text style={[styles.subIdentity, { color: theme.textMuted }]} numberOfLines={1}>
+          {roleText} · {companyText}
+        </Text>
+      </Animated.View>
+
+      {/* 2. Indikator Proses (Tengah) */}
+      <Animated.View style={[styles.centerBlock, { opacity: bodyOpacity }]}>
+        <View style={styles.spinnerWrap}>
+          <View style={[styles.spinnerTrack, { borderColor: theme.border }]} />
+          <Animated.View
+            style={[
+              styles.spinnerArc,
+              {
+                borderTopColor: theme.primary,
+                borderRightColor: theme.primarySoft,
+                transform: [{ rotate: spinRotate }],
+              },
+            ]}
+          />
+        </View>
+        <Text style={[styles.statusText, { color: theme.text }]}>
+          Menyiapkan ruang kerja Anda...
+        </Text>
+
+        {/* 3. Skeleton Preview Card (Meniru struktur Beranda) */}
+        <View style={styles.skeletonStack}>
+          <View style={styles.kpiRow}>
+            {[0, 1].map((idx) => (
+              <View
+                key={idx}
+                style={[
+                  styles.kpiCard,
+                  { backgroundColor: theme.card, borderColor: theme.border },
+                ]}
+              >
+                <SkeletonBox width="58%" height={10} borderRadius={4} />
+                <SkeletonBox width="42%" height={22} borderRadius={6} />
+              </View>
+            ))}
+          </View>
+
+          {[0, 1].map((idx) => (
+            <View
+              key={idx}
+              style={[
+                styles.previewCard,
+                { backgroundColor: theme.card, borderColor: theme.border },
+              ]}
+            >
+              <View style={styles.previewCardTop}>
+                <SkeletonBox width={idx === 0 ? '64%' : '56%'} height={13} borderRadius={5} />
+                <SkeletonBox width={46} height={18} borderRadius={5} />
+              </View>
+              <SkeletonBox width={idx === 0 ? '48%' : '42%'} height={10} borderRadius={4} />
+            </View>
+          ))}
+        </View>
+      </Animated.View>
+
+      {/* 4. Teks Footer */}
+      <Animated.View style={[styles.footer, { opacity: bodyOpacity }]}>
+        <Text style={[styles.footerText, { color: theme.textMuted }]}>
+          Memuat data... mohon tunggu sebentar.
+        </Text>
+      </Animated.View>
     </Animated.View>
   )
 }
@@ -134,57 +243,108 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     zIndex: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 28,
+    justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    paddingTop: 52,
+    paddingBottom: 28,
   },
-  panel: {
-    width: '100%',
-    maxWidth: 360,
+  header: {
+    alignItems: 'center',
+    gap: 6,
   },
   brandRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  wordmark: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  subbrand: {
-    fontSize: 12,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    width: '100%',
-    marginTop: 14,
-    marginBottom: 22,
-  },
-  heading: {
-    fontSize: 22,
-    fontWeight: '600',
-    letterSpacing: -0.3,
-    lineHeight: 28,
-  },
-  roleLine: {
-    fontSize: 13,
-    marginTop: 6,
-    marginBottom: 24,
-  },
-  progressWrap: {
+    alignItems: 'center',
     gap: 8,
   },
-  track: {
+  brandText: {
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+  },
+  mobileBadge: {
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+  },
+  mobileBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+  },
+  subIdentity: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  centerBlock: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
     width: '100%',
-    height: 2,
-    overflow: 'hidden',
+    maxWidth: 420,
+    alignSelf: 'center',
+    gap: 14,
   },
-  fill: {
-    height: '100%',
+  spinnerWrap: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  status: {
+  spinnerTrack: {
+    position: 'absolute',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2.5,
+  },
+  spinnerArc: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2.5,
+    borderColor: 'transparent',
+  },
+  statusText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+    marginBottom: 8,
+  },
+  skeletonStack: {
+    width: '100%',
+    gap: 10,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  kpiCard: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    gap: 10,
+  },
+  previewCard: {
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    gap: 9,
+  },
+  previewCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  footer: {
+    alignItems: 'center',
+    paddingTop: 12,
+  },
+  footerText: {
     fontSize: 12,
+    opacity: 0.8,
   },
 })

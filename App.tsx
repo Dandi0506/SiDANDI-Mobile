@@ -15,7 +15,18 @@ import { DirektoriScreen } from './src/screens/DirektoriScreen.tsx'
 import { ProfilScreen } from './src/screens/ProfilScreen.tsx'
 
 function RootNavigator() {
-  const { booting, session, showPostLogin, finishPostLogin, theme, themeMode, activeTab } = useApp()
+  const {
+    booting,
+    session,
+    effectiveRole,
+    companyCtx,
+    isOffline,
+    showPostLogin,
+    finishPostLogin,
+    theme,
+    themeMode,
+    activeTab,
+  } = useApp()
 
   if (booting) {
     return (
@@ -44,9 +55,11 @@ function RootNavigator() {
           <BottomTabBar />
           {showPostLogin && (
             <PostLoginTransition
-              session={session}
+              role={effectiveRole}
+              companyName={companyCtx?.activeCompanyName}
+              isReady={Boolean(companyCtx) || isOffline}
               theme={theme}
-              durationMs={3500}
+              minDurationMs={750}
               onComplete={finishPostLogin}
             />
           )}
