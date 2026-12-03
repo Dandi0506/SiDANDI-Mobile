@@ -1,8 +1,10 @@
 import React, { useState } from 'react'
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Image, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useApp } from '../context/AppContext.tsx'
 import { formatDateTimeShort } from '../utils/fileActions.ts'
+
+const LOGO_SIDANDI = require('../../assets/logo-sidandi.png')
 
 export function TopBar() {
   const { theme, companyCtx, activeCompanyId, effectiveRole, switchCompany, isOffline, retryConnection } =
@@ -23,17 +25,22 @@ export function TopBar() {
           { backgroundColor: theme.surface, borderBottomColor: theme.border },
         ]}
       >
-        <View style={styles.brandWrap}>
-          <View style={styles.titleRow}>
-            <Text style={[styles.brand, { color: theme.text }]}>SiDANDI</Text>
-            <View style={[styles.mobilePill, { backgroundColor: theme.primarySoft, borderColor: theme.primary }]}>
-              <Text style={[styles.mobilePillText, { color: theme.primary }]}>MOBILE</Text>
-            </View>
+        <View style={styles.brandGroup}>
+          <View style={[styles.logoWrap, { borderColor: theme.border }]}>
+            <Image source={LOGO_SIDANDI} style={styles.logoImg} resizeMode="contain" />
           </View>
-          <Text style={[styles.sub, { color: theme.textMuted }]} numberOfLines={1}>
-            {effectiveRole.toUpperCase()}
-            {activeCompany ? ` · ${activeCompany.name}` : ''}
-          </Text>
+          <View style={styles.brandWrap}>
+            <View style={styles.titleRow}>
+              <Text style={[styles.brand, { color: theme.text }]}>SiDANDI</Text>
+              <View style={[styles.mobilePill, { backgroundColor: theme.primarySoft, borderColor: theme.primary }]}>
+                <Text style={[styles.mobilePillText, { color: theme.primary }]}>MOBILE</Text>
+              </View>
+            </View>
+            <Text style={[styles.sub, { color: theme.textMuted }]} numberOfLines={1}>
+              {effectiveRole.toUpperCase()}
+              {activeCompany ? ` · ${activeCompany.name}` : ''}
+            </Text>
+          </View>
         </View>
 
         {activeCompany && (
@@ -128,6 +135,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 10,
   },
+  brandGroup: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
+  logoWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: '#FFFFFF',
+    padding: 2,
+    overflow: 'hidden',
+  },
+  logoImg: { width: '100%', height: '100%' },
   brandWrap: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   brand: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },

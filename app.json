@@ -3,6 +3,7 @@
     "name": "SiDANDI Mobile",
     "slug": "sidandi-mobile",
     "version": "0.1.0",
+    "icon": "./assets/logo-sidandi.png",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -13,8 +14,12 @@
       "package": "id.sidandi.mobile",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#2B2D31"
+        "foregroundImage": "./assets/logo-sidandi.png",
+        "backgroundColor": "#FEFEFE"
       }
+    },
+    "web": {
+      "favicon": "./assets/logo-sidandi.png"
     },
     "plugins": [
       "expo-secure-store"

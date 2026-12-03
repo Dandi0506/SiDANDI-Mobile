@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, type ComponentRef } from 'react'
 import {
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +15,8 @@ import {
 import { Ionicons } from '@expo/vector-icons'
 import { useApp } from '../context/AppContext.tsx'
 import { ApiError } from '../index.ts'
+
+const LOGO_SIDANDI = require('../../assets/logo-sidandi.png')
 import { secureStorage } from '../storage/secureStorage.ts'
 
 export function LoginScreen() {
@@ -180,8 +183,8 @@ export function LoginScreen() {
         automaticallyAdjustKeyboardInsets
       >
         <View style={styles.header}>
-          <View style={[styles.logoBox, { backgroundColor: theme.primarySoft, borderColor: theme.primary }]}>
-            <Ionicons name="document-text-outline" size={26} color={theme.primary} />
+          <View style={[styles.logoBox, { borderColor: theme.border }]}>
+            <Image source={LOGO_SIDANDI} style={styles.logoImg} resizeMode="contain" />
           </View>
           <Text style={[styles.title, { color: theme.text }]}>SiDANDI Mobile</Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>
@@ -348,13 +351,17 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 20, gap: 16 },
   header: { alignItems: 'center', gap: 6, marginBottom: 4 },
   logoBox: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
+    width: 64,
+    height: 64,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: '#FFFFFF',
+    padding: 4,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  logoImg: { width: '100%', height: '100%' },
   title: { fontSize: 21, fontWeight: '700', letterSpacing: -0.3 },
   subtitle: { fontSize: 12.5, opacity: 0.85 },
   alertBox: { padding: 11, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth },

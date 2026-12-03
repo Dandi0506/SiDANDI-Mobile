@@ -1,8 +1,10 @@
 import React, { useEffect, useRef } from 'react'
-import { Animated, BackHandler, Easing, StyleSheet, Text, View } from 'react-native'
+import { Animated, BackHandler, Easing, Image, StyleSheet, Text, View } from 'react-native'
 import type { UserRole } from '../index.ts'
 import type { ThemePalette } from '../theme/colors.ts'
 import { SkeletonBox } from './Skeleton.tsx'
+
+const LOGO_SIDANDI = require('../../assets/logo-sidandi.png')
 
 interface PostLoginTransitionProps {
   role: UserRole
@@ -160,6 +162,9 @@ export function PostLoginTransition({
           },
         ]}
       >
+        <View style={[styles.logoBox, { borderColor: theme.border }]}>
+          <Image source={LOGO_SIDANDI} style={styles.logoImg} resizeMode="contain" />
+        </View>
         <View style={styles.brandRow}>
           <Text style={[styles.brandText, { color: theme.text }]}>SiDANDI</Text>
           <View style={[styles.mobileBadge, { backgroundColor: theme.primary }]}>
@@ -251,6 +256,20 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     gap: 6,
+  },
+  logoBox: {
+    width: 58,
+    height: 58,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: '#FFFFFF',
+    padding: 3,
+    overflow: 'hidden',
+    marginBottom: 4,
+  },
+  logoImg: {
+    width: '100%',
+    height: '100%',
   },
   brandRow: {
     flexDirection: 'row',
