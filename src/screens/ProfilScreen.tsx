@@ -474,7 +474,7 @@ export function ProfilScreen() {
 
       <TouchableOpacity
         onPress={() =>
-          Alert.alert('Keluar', 'Yakin ingin keluar dari SiDANDI Mobile?', [
+          Alert.alert('Keluar', 'Yakin ingin keluar dari SiDANDI Monitor?', [
             { text: 'Batal', style: 'cancel' },
             { text: 'Keluar', style: 'destructive', onPress: () => void logout() },
           ])

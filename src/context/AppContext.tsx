@@ -67,7 +67,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPendingApprovalCount(0)
     await secureStorage.clearSession()
     setSessionNotice(
-      'Sesi mobile Anda telah berakhir atau digantikan oleh sesi masuk dari perangkat mobile lain. Silakan masuk kembali.'
+      'Sesi SiDANDI Monitor Anda telah berakhir atau digantikan oleh sesi masuk dari perangkat lain. Silakan masuk kembali.'
     )
   }, [])
 

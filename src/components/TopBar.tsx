@@ -33,7 +33,7 @@ export function TopBar() {
             <View style={styles.titleRow}>
               <Text style={[styles.brand, { color: theme.text }]}>SiDANDI</Text>
               <View style={[styles.mobilePill, { backgroundColor: theme.primarySoft, borderColor: theme.primary }]}>
-                <Text style={[styles.mobilePillText, { color: theme.primary }]}>MOBILE</Text>
+                <Text style={[styles.mobilePillText, { color: theme.primary }]}>MONITOR</Text>
               </View>
             </View>
             <Text style={[styles.sub, { color: theme.textMuted }]} numberOfLines={1}>

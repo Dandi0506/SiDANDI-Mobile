@@ -186,9 +186,9 @@ export function LoginScreen() {
           <View style={[styles.logoBox, { borderColor: theme.border }]}>
             <Image source={LOGO_SIDANDI} style={styles.logoImg} resizeMode="contain" />
           </View>
-          <Text style={[styles.title, { color: theme.text }]}>SiDANDI Mobile</Text>
+          <Text style={[styles.title, { color: theme.text }]}>SiDANDI Monitor</Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-            Akses cepat Arsip, Persetujuan, &amp; Direktori
+            Pantau Arsip, Persetujuan, &amp; Direktori
           </Text>
         </View>
 
@@ -206,10 +206,24 @@ export function LoginScreen() {
           </View>
         ) : null}
 
-        <View style={styles.card}>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.border,
+              shadowColor: theme.mode === 'dark' ? '#000000' : '#0F172A',
+            },
+          ]}
+        >
           {!needs2fa ? (
             <>
-              <Text style={[styles.label, { color: theme.textMuted }]}>Nama Pengguna</Text>
+              <Text style={[styles.cardTitle, { color: theme.text }]}>Masuk</Text>
+              <Text style={[styles.cardSub, { color: theme.textMuted }]}>
+                Gunakan akun yang diberikan administrator.
+              </Text>
+
+              <Text style={[styles.label, { color: theme.text, marginTop: 6 }]}>Nama Pengguna</Text>
               <TextInput
                 value={username}
                 onChangeText={setUsername}
@@ -219,11 +233,23 @@ export function LoginScreen() {
                 onSubmitEditing={() => passwordInputRef.current?.focus()}
                 placeholder="Masukkan nama pengguna"
                 placeholderTextColor={theme.textMuted}
-                style={[styles.input, { color: theme.text, borderBottomColor: theme.borderStrong }]}
+                style={[
+                  styles.input,
+                  {
+                    color: theme.text,
+                    borderColor: theme.borderStrong,
+                    backgroundColor: theme.surface,
+                  },
+                ]}
               />
 
-              <Text style={[styles.label, { color: theme.textMuted, marginTop: 4 }]}>Kata Sandi</Text>
-              <View style={[styles.passRow, { borderBottomColor: theme.borderStrong }]}>
+              <Text style={[styles.label, { color: theme.text, marginTop: 4 }]}>Kata Sandi</Text>
+              <View
+                style={[
+                  styles.passRow,
+                  { borderColor: theme.borderStrong, backgroundColor: theme.surface },
+                ]}
+              >
                 <TextInput
                   ref={passwordInputRef}
                   value={password}
@@ -254,7 +280,11 @@ export function LoginScreen() {
                 style={[
                   styles.input,
                   styles.otpInput,
-                  { color: theme.text, borderBottomColor: theme.borderStrong },
+                  {
+                    color: theme.text,
+                    borderColor: theme.borderStrong,
+                    backgroundColor: theme.surface,
+                  },
                 ]}
               />
               {allowTrustDevice && (
@@ -367,37 +397,41 @@ const styles = StyleSheet.create({
   alertBox: { padding: 11, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth },
   alertText: { fontSize: 12, lineHeight: 17 },
   card: {
-    paddingVertical: 8,
-    gap: 12,
+    padding: 22,
+    borderRadius: 22,
+    borderWidth: 1,
+    gap: 10,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    elevation: 4,
   },
-  label: { fontSize: 12, fontWeight: '600', letterSpacing: 0.1 },
+  cardTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
+  cardSub: { fontSize: 12.5, lineHeight: 18, marginBottom: 4 },
+  label: { fontSize: 12.5, fontWeight: '600', letterSpacing: 0.1 },
   input: {
-    borderWidth: 0,
-    borderBottomWidth: 1.5,
-    borderRadius: 0,
-    paddingHorizontal: 2,
-    paddingVertical: 10,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     fontSize: 14.5,
-    backgroundColor: 'transparent',
   },
   passRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 0,
-    borderBottomWidth: 1.5,
-    borderRadius: 0,
-    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderRadius: 12,
   },
-  passInput: { flex: 1, paddingHorizontal: 2, paddingVertical: 10, fontSize: 14.5 },
-  eyeBtn: { paddingHorizontal: 10, paddingVertical: 10 },
-  totpTitle: { fontSize: 15, fontWeight: '600' },
+  passInput: { flex: 1, paddingHorizontal: 13, paddingVertical: 11, fontSize: 14.5 },
+  eyeBtn: { paddingHorizontal: 12, paddingVertical: 10 },
+  totpTitle: { fontSize: 16, fontWeight: '700' },
   totpMsg: { fontSize: 12.5, lineHeight: 18 },
   otpInput: { textAlign: 'center', fontSize: 22, letterSpacing: 6, fontWeight: '700' },
   trustRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
   trustText: { fontSize: 13 },
   backLink: { fontSize: 12.5, fontWeight: '600', marginTop: 2 },
   errText: { fontSize: 12.5, fontWeight: '500' },
-  submitBtn: { borderRadius: 8, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
+  submitBtn: { borderRadius: 12, paddingVertical: 13, alignItems: 'center', marginTop: 6 },
   submitText: { fontSize: 13.5, fontWeight: '700' },
   serverToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   serverToggleText: { fontSize: 11.5 },

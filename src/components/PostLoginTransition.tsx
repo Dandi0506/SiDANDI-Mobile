@@ -168,7 +168,7 @@ export function PostLoginTransition({
         <View style={styles.brandRow}>
           <Text style={[styles.brandText, { color: theme.text }]}>SiDANDI</Text>
           <View style={[styles.mobileBadge, { backgroundColor: theme.primary }]}>
-            <Text style={[styles.mobileBadgeText, { color: theme.primaryText }]}>MOBILE</Text>
+            <Text style={[styles.mobileBadgeText, { color: theme.primaryText }]}>MONITOR</Text>
           </View>
         </View>
         <Text style={[styles.subIdentity, { color: theme.textMuted }]} numberOfLines={1}>
