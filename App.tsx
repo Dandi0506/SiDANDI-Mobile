@@ -8,6 +8,7 @@ import { BottomTabBar } from './src/components/BottomTabBar.tsx'
 import { AppBootSkeleton } from './src/components/Skeleton.tsx'
 import { PostLoginTransition } from './src/components/PostLoginTransition.tsx'
 import { LoginScreen } from './src/screens/LoginScreen.tsx'
+import { Setup2faScreen } from './src/screens/Setup2faScreen.tsx'
 import { BerandaScreen } from './src/screens/BerandaScreen.tsx'
 import { ArsipScreen } from './src/screens/ArsipScreen.tsx'
 import { ApprovalScreen } from './src/screens/ApprovalScreen.tsx'
@@ -18,6 +19,7 @@ function RootNavigator() {
   const {
     booting,
     session,
+    isTwoFaSetupLocked,
     effectiveRole,
     companyCtx,
     isOffline,
@@ -42,6 +44,8 @@ function RootNavigator() {
       <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
       {!session ? (
         <LoginScreen />
+      ) : isTwoFaSetupLocked ? (
+        <Setup2faScreen />
       ) : (
         <View style={[styles.main, { backgroundColor: theme.background }]}>
           <TopBar />

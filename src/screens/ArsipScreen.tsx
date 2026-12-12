@@ -18,10 +18,12 @@ import { CardListSkeleton } from '../components/Skeleton.tsx'
 import { SortBar, type SortOption } from '../components/SortBar.tsx'
 import type { ArchiveDocumentItem } from '../index.ts'
 import {
+  filterDocsForActiveCompany,
   formatBytes,
   formatDateTimeShort,
-  saveAndShareBinaryFile,
+  resolveDownloadFileMeta,
   shareCachedFileIfExists,
+  streamDownloadAndShareFile,
 } from '../utils/fileActions.ts'
 
 const DOC_FILTERS = ['Semua', 'Referensi', 'CV', 'PQ', 'Invoice', 'Umum', 'Milik Saya'] as const
@@ -37,7 +39,7 @@ const ARCHIVE_SORT_OPTIONS: readonly SortOption<ArchiveSort>[] = [
 ]
 
 export function ArsipScreen() {
-  const { theme, sdk, activeCompanyId } = useApp()
+  const { theme, sdk, activeCompanyId, retryConnection, clearLocalSessionWithNotice } = useApp()
 
   const [items, setItems] = useState<ArchiveDocumentItem[]>([])
   const [query, setQuery] = useState('')
@@ -50,11 +52,31 @@ export function ArsipScreen() {
   const [requestNote, setRequestNote] = useState('')
   const [busyAction, setBusyAction] = useState<'preview' | 'download' | 'request' | null>(null)
   const reqIdRef = useRef(0)
+  const downloadAbortRef = useRef<AbortController | null>(null)
 
   const closeDocModal = useCallback(() => {
+    downloadAbortRef.current?.abort()
+    downloadAbortRef.current = null
     setSelectedDoc(null)
     setRequestNote('')
   }, [])
+
+  useEffect(() => {
+    return () => {
+      downloadAbortRef.current?.abort()
+      downloadAbortRef.current = null
+    }
+  }, [])
+
+  // Kosongkan segera daftar & modal dokumen saat berpindah perusahaan aktif agar zero kontaminasi lintas-tenant
+  useEffect(() => {
+    downloadAbortRef.current?.abort()
+    downloadAbortRef.current = null
+    setItems([])
+    setSelectedDoc(null)
+    setRequestNote('')
+    setError('')
+  }, [activeCompanyId])
 
   const loadArchive = useCallback(async () => {
     const reqId = ++reqIdRef.current
@@ -65,10 +87,10 @@ export function ArsipScreen() {
         q: query,
         docType: filter === 'Milik Saya' ? 'Semua' : filter,
         mineOnly: filter === 'Milik Saya',
-        companyId: activeCompanyId,
+        ...(activeCompanyId ? { companyId: activeCompanyId } : {}),
       })
       if (reqId === reqIdRef.current) {
-        setItems(list)
+        setItems(filterDocsForActiveCompany(list, activeCompanyId))
       }
     } catch (err) {
       if (reqId === reqIdRef.current) {
@@ -110,10 +132,15 @@ export function ArsipScreen() {
 
   async function handlePreviewPdf(doc: ArchiveDocumentItem) {
     setBusyAction('preview')
+    const docCompany = doc.companyId || activeCompanyId
+    downloadAbortRef.current?.abort()
+    const ctrl = new AbortController()
+    downloadAbortRef.current = ctrl
     try {
       const cacheKey = `preview_${doc.id}_${doc.updatedAt}`
       const dialogTitle = `Pratinjau PDF — ${doc.title}`
       const cached = await shareCachedFileIfExists({
+        companyId: docCompany,
         cacheKey,
         extension: 'pdf',
         mimeType: 'application/pdf',
@@ -121,34 +148,95 @@ export function ArsipScreen() {
       })
       if (cached) return
 
-      const res = await sdk.archive.getPreviewPdf(doc.id)
-      await saveAndShareBinaryFile({
-        buffer: res.buffer,
-        fileName: `${cacheKey}.pdf`,
+      const desc = await sdk.archive.getPreviewDescriptor(doc.id, {
+        ...(docCompany ? { companyId: docCompany } : {}),
+      })
+      await streamDownloadAndShareFile({
+        url: desc.url,
+        headers: desc.headers,
+        companyId: docCompany,
+        cacheKey,
+        extension: 'pdf',
         mimeType: 'application/pdf',
         dialogTitle,
+        signal: ctrl.signal,
+        onHttpError: async (status) => {
+          if (status === 401) {
+            await clearLocalSessionWithNotice(
+              'Sesi Anda telah berakhir. Silakan masuk kembali untuk membuka dokumen.'
+            )
+          } else if (status === 503) {
+            void retryConnection()
+          }
+        },
+        onNetworkError: () => {
+          void retryConnection()
+        },
       })
     } catch (err) {
-      Alert.alert('Gagal Pratinjau PDF', err instanceof Error ? err.message : 'Terjadi kesalahan.')
+      if (!ctrl.signal.aborted) {
+        Alert.alert('Gagal Pratinjau PDF', err instanceof Error ? err.message : 'Terjadi kesalahan.')
+      }
     } finally {
+      if (downloadAbortRef.current === ctrl) {
+        downloadAbortRef.current = null
+      }
       setBusyAction(null)
     }
   }
 
   async function handleDownloadDocx(doc: ArchiveDocumentItem) {
     setBusyAction('download')
+    const docCompany = doc.companyId || activeCompanyId
+    downloadAbortRef.current?.abort()
+    const ctrl = new AbortController()
+    downloadAbortRef.current = ctrl
     try {
-      const res = await sdk.archive.downloadDocx(doc.id)
-      const fileName = doc.fileName.endsWith('.docx') ? doc.fileName : `${doc.fileName}.docx`
-      await saveAndShareBinaryFile({
-        buffer: res.buffer,
-        fileName,
-        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        dialogTitle: `Unduh / Bagikan — ${doc.title}`,
+      const meta = resolveDownloadFileMeta(doc.fileName)
+      const cacheKey = `dl_${doc.id}_${doc.updatedAt}_${meta.fileName.replace(/\.[^.]+$/, '')}`
+      const dialogTitle = `Unduh / Bagikan — ${doc.title}`
+      const cached = await shareCachedFileIfExists({
+        companyId: docCompany,
+        cacheKey,
+        extension: meta.extension,
+        mimeType: meta.mimeType,
+        dialogTitle,
+      })
+      if (cached) return
+
+      const desc = await sdk.archive.getDownloadDescriptor(doc.id, {
+        ...(docCompany ? { companyId: docCompany } : {}),
+      })
+      await streamDownloadAndShareFile({
+        url: desc.url,
+        headers: desc.headers,
+        companyId: docCompany,
+        cacheKey,
+        extension: meta.extension,
+        mimeType: meta.mimeType,
+        dialogTitle,
+        signal: ctrl.signal,
+        onHttpError: async (status) => {
+          if (status === 401) {
+            await clearLocalSessionWithNotice(
+              'Sesi Anda telah berakhir. Silakan masuk kembali untuk mengunduh dokumen.'
+            )
+          } else if (status === 503) {
+            void retryConnection()
+          }
+        },
+        onNetworkError: () => {
+          void retryConnection()
+        },
       })
     } catch (err) {
-      Alert.alert('Gagal Unduh Dokumen', err instanceof Error ? err.message : 'Terjadi kesalahan.')
+      if (!ctrl.signal.aborted) {
+        Alert.alert('Gagal Unduh Dokumen', err instanceof Error ? err.message : 'Terjadi kesalahan.')
+      }
     } finally {
+      if (downloadAbortRef.current === ctrl) {
+        downloadAbortRef.current = null
+      }
       setBusyAction(null)
     }
   }
@@ -156,7 +244,7 @@ export function ArsipScreen() {
   async function handleRequestAccess(doc: ArchiveDocumentItem) {
     setBusyAction('request')
     try {
-      await sdk.archive.requestAccess(doc.id, requestNote)
+      await sdk.archive.requestAccess(doc.id, requestNote, doc.companyId || activeCompanyId || undefined)
       setRequestNote('')
       setSelectedDoc(null)
       Alert.alert('Berhasil', 'Permintaan akses dokumen telah dikirim ke pembuat dokumen.')
@@ -282,7 +370,7 @@ export function ArsipScreen() {
             {selectedDoc && (
               <>
                 <Text style={[styles.sheetMeta, { color: theme.textMuted }]}>
-                  {selectedDoc.docType} · {(selectedDoc.companyCode || activeCompanyId).toUpperCase()} ·{' '}
+                  {selectedDoc.docType} · {(selectedDoc.companyCode || activeCompanyId || '-').toUpperCase()} ·{' '}
                   {formatBytes(selectedDoc.fileSize)}
                 </Text>
                 <Text style={[styles.sheetTitle, { color: theme.text }]}>{selectedDoc.title}</Text>

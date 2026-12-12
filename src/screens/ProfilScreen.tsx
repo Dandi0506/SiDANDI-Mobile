@@ -16,7 +16,7 @@ import {
 } from 'react-native'
 import { useApp } from '../context/AppContext.tsx'
 import { SkeletonBox } from '../components/Skeleton.tsx'
-import type { OnlineUserItem, RegisteredAccountItem, User2faStatus } from '../index.ts'
+import type { OnlineUserItem, User2faStatus } from '../index.ts'
 import { JIT_PRESET_MINUTES } from '../config/env.ts'
 import { secureStorage } from '../storage/secureStorage.ts'
 import { formatDateTimeShort } from '../utils/fileActions.ts'
@@ -32,15 +32,16 @@ export function ProfilScreen() {
     activeCompanyId,
     effectiveRole,
     canManage,
-    isDev,
     updateSessionProfile,
+    refreshCompanyContext,
+    clearLocalSessionWithNotice,
     logout,
   } = useApp()
 
   const [refreshing, setRefreshing] = useState(false)
+  const [loadError, setLoadError] = useState('')
   const [twoFa, setTwoFa] = useState<User2faStatus | null>(null)
   const [onlineUsers, setOnlineUsers] = useState<OnlineUserItem[]>([])
-  const [accounts, setAccounts] = useState<RegisteredAccountItem[]>([])
 
   // Modal Ubah Profil & Ganti Kata Sandi
   const [editProfileOpen, setEditProfileOpen] = useState(false)
@@ -62,24 +63,26 @@ export function ProfilScreen() {
   const [submittingJit, setSubmittingJit] = useState(false)
 
   const eligibleForJit =
-    companyCtx?.memberships.some((m) => m.companyId === activeCompanyId && m.baseRole === 'user') ??
-    false
+    Boolean(activeCompanyId) &&
+    (companyCtx?.memberships.some((m) => m.companyId === activeCompanyId && m.baseRole === 'user') ??
+      false)
 
   const loadData = useCallback(async () => {
     setRefreshing(true)
+    setLoadError('')
     try {
-      const [status2fa, online, accList] = await Promise.all([
-        sdk.profile.get2faStatus().catch(() => null),
-        canManage ? sdk.directory.listOnlineUsers().catch(() => []) : Promise.resolve([]),
-        isDev ? sdk.directory.listAccounts().catch(() => []) : Promise.resolve([]),
+      const [status2fa, online] = await Promise.all([
+        sdk.profile.get2faStatus(),
+        canManage ? sdk.directory.listOnlineUsers() : Promise.resolve([]),
       ])
       setTwoFa(status2fa)
       setOnlineUsers(online)
-      setAccounts(accList)
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Gagal memuat status profil dan keamanan.')
     } finally {
       setRefreshing(false)
     }
-  }, [sdk, canManage, isDev])
+  }, [sdk, canManage])
 
   const userPresenceList = useMemo(() => {
     const onlineByUsername = new Map<string, OnlineUserItem>()
@@ -91,58 +94,23 @@ export function ProfilScreen() {
       }
     }
 
-    const merged = new Map<
-      string,
-      {
-        username: string
-        namaLengkap: string
-        role: string
-        isOnline: boolean
-        page?: string
-        lastSeen?: number
-      }
-    >()
-
-    for (const acc of accounts) {
-      const key = String(acc.username || '').toLowerCase()
-      const live = onlineByUsername.get(key)
-      merged.set(key, {
-        username: acc.username,
-        namaLengkap: acc.namaLengkap || acc.username,
-        role: String(acc.role || 'user'),
-        isOnline: Boolean(live && live.online !== false),
-        page: live && live.online !== false ? live.page : undefined,
-        lastSeen: live && live.online !== false ? (live.lastSeen ?? undefined) : undefined,
-      })
-    }
-
-    for (const [key, live] of onlineByUsername.entries()) {
-      const isOnline = live.online !== false
-      const prev = merged.get(key)
-      if (!prev) {
-        merged.set(key, {
+    return Array.from(onlineByUsername.values())
+      .map((live) => {
+        const isOnline = live.online !== false
+        return {
           username: live.username,
           namaLengkap: live.namaLengkap || live.username,
           role: String(live.role || 'user'),
           isOnline,
           page: isOnline ? live.page : undefined,
           lastSeen: isOnline ? (live.lastSeen ?? undefined) : undefined,
-        })
-      } else {
-        merged.set(key, {
-          ...prev,
-          isOnline,
-          page: isOnline ? live.page : undefined,
-          lastSeen: isOnline ? (live.lastSeen ?? undefined) : undefined,
-        })
-      }
-    }
-
-    return Array.from(merged.values()).sort((a, b) => {
-      if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1
-      return a.username.localeCompare(b.username, 'id')
-    })
-  }, [accounts, onlineUsers])
+        }
+      })
+      .sort((a, b) => {
+        if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1
+        return a.username.localeCompare(b.username, 'id')
+      })
+  }, [onlineUsers])
 
   const onlineCount = useMemo(
     () => userPresenceList.filter((u) => u.isOnline).length,
@@ -154,6 +122,10 @@ export function ProfilScreen() {
   }, [loadData])
 
   async function handleRequestJit() {
+    if (!activeCompanyId) {
+      Alert.alert('Validasi', 'Perusahaan aktif belum tersedia.')
+      return
+    }
     if (!jitReason.trim()) {
       Alert.alert('Validasi', 'Alasan pengajuan Admin Sementara wajib diisi.')
       return
@@ -208,9 +180,17 @@ export function ProfilScreen() {
         namaLengkap: nama,
         ...(newPassword ? { currentPassword, newPassword } : {}),
       })
-      await updateSessionProfile({ namaLengkap: nama })
       setEditProfileOpen(false)
-      Alert.alert('Berhasil', newPassword ? 'Profil dan kata sandi berhasil diperbarui.' : 'Nama profil berhasil diperbarui.')
+      setCurrentPassword('')
+      if (newPassword) {
+        setNewPassword('')
+        await clearLocalSessionWithNotice(
+          'Kata sandi berhasil diperbarui dan sesi lama dicabut. Silakan masuk kembali.'
+        )
+        return
+      }
+      await updateSessionProfile({ namaLengkap: nama })
+      Alert.alert('Berhasil', 'Nama profil berhasil diperbarui.')
     } catch (err) {
       Alert.alert('Gagal Menyimpan', err instanceof Error ? err.message : 'Tidak dapat memperbarui profil.')
     } finally {
@@ -240,12 +220,12 @@ export function ProfilScreen() {
     setBusy2fa(true)
     try {
       await sdk.profile.verify2fa(verifyCode.trim())
-      await updateSessionProfile({ requires2faSetup: false })
+      await updateSessionProfile({ requires2faSetup: false, scope: 'full' })
       setTwoFaModalMode(null)
       setSetupSecret('')
       setVerifyCode('')
       Alert.alert('Berhasil', 'Verifikasi Dua Langkah (2FA) kini aktif.')
-      void loadData()
+      await Promise.all([refreshCompanyContext(), loadData()])
     } catch (err) {
       Alert.alert('Gagal Verifikasi', err instanceof Error ? err.message : 'Kode 2FA tidak valid.')
     } finally {
@@ -264,8 +244,9 @@ export function ProfilScreen() {
       await secureStorage.clearDeviceToken()
       setTwoFaModalMode(null)
       setDisablePassword('')
-      Alert.alert('Berhasil', 'Verifikasi Dua Langkah (2FA) telah dinonaktifkan.')
-      void loadData()
+      await clearLocalSessionWithNotice(
+        'Verifikasi Dua Langkah (2FA) telah dinonaktifkan dan sesi dicabut. Silakan masuk kembali.'
+      )
     } catch (err) {
       Alert.alert('Gagal', err instanceof Error ? err.message : 'Tidak dapat menonaktifkan 2FA.')
     } finally {
@@ -293,9 +274,21 @@ export function ProfilScreen() {
         </View>
         <Text style={[styles.muted, { color: theme.textMuted }]}>
           @{session?.username} · Peran Aktif: {effectiveRole.toUpperCase()} · Perusahaan:{' '}
-          {activeCompanyId.toUpperCase()}
+          {(activeCompanyId || '-').toUpperCase()}
         </Text>
       </View>
+
+      {loadError ? (
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.danger }]}>
+          <Text style={{ color: theme.danger, fontSize: 12.5 }}>{loadError}</Text>
+          <TouchableOpacity
+            onPress={() => void loadData()}
+            style={[styles.outlineBtn, { borderColor: theme.danger, alignSelf: 'flex-start', paddingHorizontal: 14 }]}
+          >
+            <Text style={[styles.outlineText, { color: theme.danger }]}>Coba Lagi</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <View style={styles.rowBetween}>
@@ -379,7 +372,7 @@ export function ProfilScreen() {
       {eligibleForJit && (
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>
-            Ajukan Admin Sementara ({activeCompanyId.toUpperCase()})
+            Ajukan Admin Sementara ({(activeCompanyId || '-').toUpperCase()})
           </Text>
           <View style={styles.presetRow}>
             {JIT_PRESET_MINUTES.map((p) => {

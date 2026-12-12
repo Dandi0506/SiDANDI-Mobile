@@ -1,9 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState } from 'react-native'
-import { createSiDandiMobileSdk, type CompanyContextResponse, type CompanyId, type SiDandiMobileSdk, type UserRole } from '../index.ts'
-import { DEFAULT_API_BASE_URL } from '../config/env.ts'
+import {
+  ApiError,
+  createSiDandiMobileSdk,
+  type CompanyContextResponse,
+  type CompanyId,
+  type SiDandiMobileSdk,
+  type UserRole,
+} from '../index.ts'
+import { DEFAULT_API_BASE_URL, validateServerUrl } from '../config/env.ts'
 import { secureStorage, type StoredSession } from '../storage/secureStorage.ts'
 import { getThemePalette, type ThemeMode, type ThemePalette } from '../theme/colors.ts'
+import { clearDocumentCache } from '../utils/fileActions.ts'
 
 export type MainTab = 'beranda' | 'arsip' | 'approval' | 'direktori' | 'profil'
 
@@ -12,21 +20,27 @@ interface AppContextValue {
   apiBaseUrl: string
   setApiBaseUrl: (url: string) => Promise<void>
   session: StoredSession | null
+  isTwoFaSetupLocked: boolean
   sessionNotice: string | null
   clearSessionNotice: () => void
   companyCtx: CompanyContextResponse | null
-  activeCompanyId: CompanyId
+  activeCompanyId: CompanyId | null
   effectiveRole: UserRole
   canManage: boolean
   isDev: boolean
   switchCompany: (companyId: CompanyId) => Promise<void>
   refreshCompanyContext: (preferredId?: CompanyId) => Promise<void>
   completeLogin: (session: StoredSession, deviceToken?: string) => Promise<void>
+  completeTwoFaSetup: () => Promise<void>
   showPostLogin: boolean
   finishPostLogin: () => void
-  updateSessionProfile: (patch: Partial<Pick<StoredSession, 'namaLengkap' | 'requires2faSetup'>>) => Promise<void>
+  updateSessionProfile: (
+    patch: Partial<Pick<StoredSession, 'namaLengkap' | 'requires2faSetup' | 'scope'>>
+  ) => Promise<void>
+  clearLocalSessionWithNotice: (notice: string) => Promise<void>
   logout: () => Promise<void>
   isOffline: boolean
+  serviceUnavailable: boolean
   retryConnection: () => Promise<void>
   sdk: SiDandiMobileSdk
   themeMode: ThemeMode
@@ -46,29 +60,55 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<StoredSession | null>(null)
   const [sessionNotice, setSessionNotice] = useState<string | null>(null)
   const [companyCtx, setCompanyCtx] = useState<CompanyContextResponse | null>(null)
-  const [activeCompanyId, setActiveCompanyId] = useState<CompanyId>('nkp')
+  const [activeCompanyId, setActiveCompanyId] = useState<CompanyId | null>(null)
   const [themeMode, setThemeMode] = useState<ThemeMode>('dark')
   const [activeTab, setActiveTab] = useState<MainTab>('beranda')
   const [pendingApprovalCount, setPendingApprovalCount] = useState(0)
   const [isOffline, setIsOffline] = useState(false)
+  const [serviceUnavailable, setServiceUnavailable] = useState(false)
   const [showPostLogin, setShowPostLogin] = useState(false)
 
   const tokenRef = useRef<string | null>(null)
-  const companyRef = useRef<CompanyId>('nkp')
+  const companyRef = useRef<CompanyId | null>(null)
   tokenRef.current = session?.token ?? null
   companyRef.current = activeCompanyId
 
-  const handleSessionExpired = useCallback(async () => {
-    if (!tokenRef.current) return
+  const isTwoFaSetupLocked = Boolean(
+    session && (session.scope === '2fa_setup_only' || session.requires2faSetup)
+  )
+
+  const clearLocalSessionWithNotice = useCallback(async (notice: string) => {
     tokenRef.current = null
+    companyRef.current = null
     setSession(null)
     setShowPostLogin(false)
     setCompanyCtx(null)
+    setActiveCompanyId(null)
     setPendingApprovalCount(0)
-    await secureStorage.clearSession()
-    setSessionNotice(
+    await Promise.all([
+      secureStorage.clearSession(),
+      secureStorage.clearCompanyId(),
+      clearDocumentCache(),
+    ])
+    setSessionNotice(notice)
+  }, [])
+
+  const handleSessionExpired = useCallback(async () => {
+    if (!tokenRef.current) return
+    await clearLocalSessionWithNotice(
       'Sesi SiDANDI Monitor Anda telah berakhir atau digantikan oleh sesi masuk dari perangkat lain. Silakan masuk kembali.'
     )
+  }, [clearLocalSessionWithNotice])
+
+  const handleTwoFaSetupRequired = useCallback(() => {
+    setShowPostLogin(false)
+    setSession((prev) => {
+      if (!prev) return prev
+      if (prev.scope === '2fa_setup_only' && prev.requires2faSetup) return prev
+      const locked: StoredSession = { ...prev, requires2faSetup: true, scope: '2fa_setup_only' }
+      void secureStorage.saveSession(locked)
+      return locked
+    })
   }, [])
 
   const sdk = useMemo(
@@ -78,25 +118,61 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         getToken: () => tokenRef.current,
         getCompanyId: () => companyRef.current,
         onSessionExpired: handleSessionExpired,
+        onTwoFaSetupRequired: handleTwoFaSetupRequired,
+        onNetworkError: () => setIsOffline(true),
+        onServiceUnavailable: () => setServiceUnavailable(true),
+        onRequestSuccess: () => {
+          setIsOffline(false)
+          setServiceUnavailable(false)
+        },
       }),
-    [apiBaseUrl, handleSessionExpired]
+    [apiBaseUrl, handleSessionExpired, handleTwoFaSetupRequired]
   )
 
   const refreshCompanyContext = useCallback(
     async (preferredId?: CompanyId) => {
       if (!tokenRef.current) return
-      try {
-        const ctx = await sdk.company.getContext(preferredId ?? companyRef.current)
+      const targetPreferred = preferredId ?? companyRef.current ?? undefined
+      const applyCtx = async (ctx: CompanyContextResponse) => {
         setIsOffline(false)
+        setServiceUnavailable(false)
         setCompanyCtx(ctx)
         setActiveCompanyId(ctx.activeCompanyId)
         companyRef.current = ctx.activeCompanyId
         await secureStorage.saveCompanyId(ctx.activeCompanyId)
+      }
+
+      try {
+        const ctx = await sdk.company.getContext(targetPreferred)
+        await applyCtx(ctx)
       } catch (err) {
-        if (err && typeof err === 'object' && 'code' in err && err.code === 'NETWORK_ERROR') {
-          setIsOffline(true)
+        if (
+          err instanceof ApiError &&
+          err.status === 403 &&
+          err.code === 'TENANT_ACCESS_DENIED' &&
+          targetPreferred
+        ) {
+          companyRef.current = null
+          setActiveCompanyId(null)
+          await secureStorage.clearCompanyId()
+          try {
+            const fallbackCtx = await sdk.company.getContext(undefined, { omitCompanyHeader: true })
+            await applyCtx(fallbackCtx)
+          } catch (retryErr) {
+            if (retryErr instanceof ApiError && retryErr.code === 'NETWORK_ERROR') {
+              setIsOffline(true)
+            } else if (retryErr instanceof ApiError && retryErr.status === 503) {
+              setServiceUnavailable(true)
+            }
+          }
+          return
         }
-        // Error 401 ditangani otomatis oleh onSessionExpired
+        if (err instanceof ApiError && err.code === 'NETWORK_ERROR') {
+          setIsOffline(true)
+        } else if (err instanceof ApiError && err.status === 503) {
+          setServiceUnavailable(true)
+        }
+        // Error 401 ditangani oleh onSessionExpired; 403 TWO_FA_SETUP_REQUIRED oleh onTwoFaSetupRequired
       }
     },
     [sdk]
@@ -106,13 +182,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       await sdk.auth.getHealth()
       setIsOffline(false)
-      if (tokenRef.current) {
+      setServiceUnavailable(false)
+      if (tokenRef.current && !isTwoFaSetupLocked) {
         await refreshCompanyContext()
       }
-    } catch {
-      setIsOffline(true)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 503) {
+        setIsOffline(false)
+        setServiceUnavailable(true)
+      } else {
+        setIsOffline(true)
+      }
     }
-  }, [sdk, refreshCompanyContext])
+  }, [sdk, isTwoFaSetupLocked, refreshCompanyContext])
 
   useEffect(() => {
     let mounted = true
@@ -124,7 +206,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         secureStorage.getTheme(),
       ])
       if (!mounted) return
-      if (savedUrl) setApiBaseUrlState(savedUrl)
+      if (savedUrl) {
+        const validated = validateServerUrl(savedUrl)
+        if (validated.ok) {
+          setApiBaseUrlState(validated.url)
+        } else {
+          setApiBaseUrlState(DEFAULT_API_BASE_URL)
+          await secureStorage.saveApiBaseUrl(DEFAULT_API_BASE_URL)
+        }
+      }
       if (savedCompany) {
         setActiveCompanyId(savedCompany)
         companyRef.current = savedCompany
@@ -145,14 +235,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!booting && session?.token) {
+    if (!booting && session?.token && !isTwoFaSetupLocked) {
       void refreshCompanyContext()
     }
-  }, [booting, session?.token, refreshCompanyContext])
+  }, [booting, session?.token, isTwoFaSetupLocked, refreshCompanyContext])
 
   // Kirim heartbeat berkala & saat pindah tab agar pengguna Mobile tercatat Online di Status Pengguna
   useEffect(() => {
-    if (booting || !session?.token) return
+    if (booting || !session?.token || isTwoFaSetupLocked) return
 
     let active = true
     const ping = () => {
@@ -177,40 +267,71 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearInterval(interval)
       sub.remove()
     }
-  }, [booting, session?.token, activeTab, sdk])
+  }, [booting, session?.token, isTwoFaSetupLocked, activeTab, sdk])
 
   const setApiBaseUrl = useCallback(
     async (url: string) => {
-      const clean = url.trim().replace(/\/+$/, '')
-      if (!clean) return
-      if (clean !== apiBaseUrl) {
-        await secureStorage.clearDeviceToken()
+      const validated = validateServerUrl(url)
+      if (!validated.ok) {
+        throw new Error(validated.error)
       }
-      setApiBaseUrlState(clean)
-      await secureStorage.saveApiBaseUrl(clean)
+      if (validated.url !== apiBaseUrl) {
+        companyRef.current = null
+        setActiveCompanyId(null)
+        setCompanyCtx(null)
+        await Promise.all([
+          secureStorage.clearDeviceToken(),
+          secureStorage.clearCompanyId(),
+          clearDocumentCache(),
+        ])
+      }
+      setApiBaseUrlState(validated.url)
+      await secureStorage.saveApiBaseUrl(validated.url)
     },
     [apiBaseUrl]
   )
 
   const completeLogin = useCallback(async (nextSession: StoredSession, deviceToken?: string) => {
-    tokenRef.current = nextSession.token
-    setSession(nextSession)
-    setShowPostLogin(true)
+    const normalizedScope =
+      nextSession.scope === '2fa_setup_only' || nextSession.requires2faSetup
+        ? '2fa_setup_only'
+        : 'full'
+    const stored: StoredSession = {
+      ...nextSession,
+      requires2faSetup: normalizedScope === '2fa_setup_only',
+      scope: normalizedScope,
+    }
+    tokenRef.current = stored.token
+    setSession(stored)
+    setShowPostLogin(normalizedScope !== '2fa_setup_only')
     setSessionNotice(null)
     setIsOffline(false)
+    setServiceUnavailable(false)
     setActiveTab('beranda')
-    await secureStorage.saveSession(nextSession)
+    await secureStorage.saveSession(stored)
     if (deviceToken) {
       await secureStorage.saveDeviceToken(deviceToken)
     }
   }, [])
+
+  const completeTwoFaSetup = useCallback(async () => {
+    setSession((prev) => {
+      if (!prev) return prev
+      const next: StoredSession = { ...prev, requires2faSetup: false, scope: 'full' }
+      void secureStorage.saveSession(next)
+      return next
+    })
+    setCompanyCtx(null)
+    setShowPostLogin(true)
+    await refreshCompanyContext()
+  }, [refreshCompanyContext])
 
   const finishPostLogin = useCallback(() => {
     setShowPostLogin(false)
   }, [])
 
   const updateSessionProfile = useCallback(
-    async (patch: Partial<Pick<StoredSession, 'namaLengkap' | 'requires2faSetup'>>) => {
+    async (patch: Partial<Pick<StoredSession, 'namaLengkap' | 'requires2faSetup' | 'scope'>>) => {
       setSession((prev) => {
         if (!prev) return prev
         const next = { ...prev, ...patch }
@@ -223,18 +344,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await sdk.directory.sendOffline().catch(() => {})
+      if (!isTwoFaSetupLocked) {
+        await sdk.directory.sendOffline().catch(() => {})
+      }
       await sdk.auth.logout()
     } catch {
       // Tetap lanjut hapus sesi lokal meski server offline
     }
     tokenRef.current = null
+    companyRef.current = null
     setSession(null)
     setShowPostLogin(false)
     setCompanyCtx(null)
+    setActiveCompanyId(null)
     setPendingApprovalCount(0)
-    await secureStorage.clearSession()
-  }, [sdk])
+    await Promise.all([
+      secureStorage.clearSession(),
+      secureStorage.clearCompanyId(),
+      clearDocumentCache(),
+    ])
+  }, [sdk, isTwoFaSetupLocked])
 
   const switchCompany = useCallback(
     async (nextCompanyId: CompanyId) => {
@@ -262,6 +391,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       apiBaseUrl,
       setApiBaseUrl,
       session,
+      isTwoFaSetupLocked,
       sessionNotice,
       clearSessionNotice,
       companyCtx,
@@ -272,11 +402,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       switchCompany,
       refreshCompanyContext,
       completeLogin,
+      completeTwoFaSetup,
       showPostLogin,
       finishPostLogin,
       updateSessionProfile,
+      clearLocalSessionWithNotice,
       logout,
       isOffline,
+      serviceUnavailable,
       retryConnection,
       sdk,
       themeMode,
@@ -292,6 +425,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       apiBaseUrl,
       setApiBaseUrl,
       session,
+      isTwoFaSetupLocked,
       sessionNotice,
       clearSessionNotice,
       companyCtx,
@@ -302,11 +436,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       switchCompany,
       refreshCompanyContext,
       completeLogin,
+      completeTwoFaSetup,
       showPostLogin,
       finishPostLogin,
       updateSessionProfile,
+      clearLocalSessionWithNotice,
       logout,
       isOffline,
+      serviceUnavailable,
       retryConnection,
       sdk,
       themeMode,
@@ -322,6 +459,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
 export function useApp(): AppContextValue {
   const ctx = useContext(AppContext)
-  if (!ctx) throw new Error('useApp harus dipakai di dalam AppProvider')
+  if (!ctx) throw new Error('useApp harus dipanggil di dalam AppProvider.')
   return ctx
 }

@@ -7,8 +7,16 @@ import { formatDateTimeShort } from '../utils/fileActions.ts'
 const LOGO_SIDANDI = require('../../assets/logo-sidandi.png')
 
 export function TopBar() {
-  const { theme, companyCtx, activeCompanyId, effectiveRole, switchCompany, isOffline, retryConnection } =
-    useApp()
+  const {
+    theme,
+    companyCtx,
+    activeCompanyId,
+    effectiveRole,
+    switchCompany,
+    isOffline,
+    serviceUnavailable,
+    retryConnection,
+  } = useApp()
   const [pickerOpen, setPickerOpen] = useState(false)
 
   const memberships = companyCtx?.memberships ?? []
@@ -60,11 +68,17 @@ export function TopBar() {
         )}
       </View>
 
-      {isOffline ? (
-        <View style={[styles.offlineBar, { backgroundColor: theme.danger }]}>
-          <Ionicons name="cloud-offline-outline" size={14} color={theme.primaryText} />
+      {isOffline || serviceUnavailable ? (
+        <View style={[styles.offlineBar, { backgroundColor: isOffline ? theme.danger : theme.warning }]}>
+          <Ionicons
+            name={isOffline ? 'cloud-offline-outline' : 'warning-outline'}
+            size={14}
+            color={theme.primaryText}
+          />
           <Text style={[styles.jitText, { color: theme.primaryText }]}>
-            Koneksi terputus — periksa jaringan Anda
+            {isOffline
+              ? 'Koneksi terputus — periksa jaringan Anda'
+              : 'Server sedang dalam pemeliharaan / memulai ulang (HTTP 503)'}
           </Text>
           <TouchableOpacity onPress={() => void retryConnection()} style={styles.retryBtn}>
             <Text style={[styles.retryText, { color: theme.primaryText }]}>Coba Lagi</Text>

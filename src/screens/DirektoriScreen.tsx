@@ -88,6 +88,12 @@ export function DirektoriScreen() {
   const [allowUser, setAllowUser] = useState(false)
   const [savingContact, setSavingContact] = useState(false)
 
+  useEffect(() => {
+    setEmployees([])
+    setProjects([])
+    setError('')
+  }, [activeCompanyId])
+
   const loadData = useCallback(
     async (searchQuery?: string) => {
       const reqId = ++reqIdRef.current
@@ -97,13 +103,13 @@ export function DirektoriScreen() {
         if (subTab === 'pegawai') {
           const res = await sdk.directory.listEmployees({
             q: searchQuery ?? '',
-            companyId: activeCompanyId,
+            ...(activeCompanyId ? { companyId: activeCompanyId } : {}),
           })
           if (reqId === reqIdRef.current) {
             setEmployees(res.employees)
           }
         } else {
-          const res = await sdk.directory.listProjects(activeCompanyId)
+          const res = await sdk.directory.listProjects(activeCompanyId ?? undefined)
           if (reqId === reqIdRef.current) {
             setProjects(res.projects)
           }
@@ -224,7 +230,7 @@ export function DirektoriScreen() {
         employee: editingEmp,
         whatsapp: normalized,
         allowedRoles,
-        companyId: activeCompanyId,
+        companyId: activeCompanyId ?? undefined,
       })
       if (updated) {
         setEmployees((prev) => prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)))
@@ -256,7 +262,7 @@ export function DirektoriScreen() {
                 employee: target,
                 whatsapp: '',
                 allowedRoles: ['dev'],
-                companyId: activeCompanyId,
+                companyId: activeCompanyId ?? undefined,
               })
               if (updated) {
                 setEmployees((prev) =>

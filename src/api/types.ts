@@ -1,6 +1,7 @@
 // Kontrak tipe data API MVP SiDANDI Mobile — diselaraskan 100% dengan preview-server.mjs SiDANDI Web.
 
 export type UserRole = 'dev' | 'admin' | 'user'
+export type SessionScope = 'full' | '2fa_setup_only'
 export type CompanyId = 'nkp' | 'phl' | string
 export type TotpPolicy = 'off' | 'new_device' | 'always'
 export type EmployeeStatus = 'Aktif' | 'Cuti' | 'Nonaktif'
@@ -34,6 +35,7 @@ export interface LoginSuccessResponse {
   role: UserRole
   namaLengkap: string
   requires2faSetup: boolean
+  scope?: SessionScope
   deviceToken?: string
 }
 

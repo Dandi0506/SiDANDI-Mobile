@@ -5,8 +5,9 @@ import { useApp } from '../context/AppContext.tsx'
 import { CardListSkeleton } from '../components/Skeleton.tsx'
 import { SortBar, type SortOption } from '../components/SortBar.tsx'
 import type { ArchiveDocumentItem, ElevationItem, KsoLoanItem } from '../index.ts'
-import { formatMinutesId, JIT_PRESET_MINUTES } from '../config/env.ts'
-import { formatDateTimeShort } from '../utils/fileActions.ts'
+import { canApproveKsoLoanRule, canReturnKsoLoanRule } from '../services/approvalRules.ts'
+import { JIT_PRESET_MINUTES, formatMinutesId } from '../config/env.ts'
+import { filterDocsForActiveCompany, formatDateTimeShort } from '../utils/fileActions.ts'
 
 type SubTab = 'arsip' | 'jit' | 'kso'
 
@@ -75,6 +76,7 @@ export function ApprovalScreen() {
   const {
     theme,
     sdk,
+    session,
     companyCtx,
     activeCompanyId,
     canManage,
@@ -97,38 +99,49 @@ export function ApprovalScreen() {
   const [ksoLoans, setKsoLoans] = useState<KsoLoanItem[]>([])
 
   useEffect(() => {
+    setArchiveReqs([])
+    setMyDocs([])
+    setKsoLoans([])
+    setPendingApprovalCount(0)
+    setError('')
+  }, [activeCompanyId, setPendingApprovalCount])
+
+  useEffect(() => {
     if (!isDev && subTab === 'jit') {
       setSubTab('arsip')
     }
   }, [isDev, subTab])
 
   const canApproveKsoLoan = useCallback(
-    (loan: KsoLoanItem) => {
-      if (isDev) return true
-      const ownerMem = companyCtx?.memberships.find((m) => m.companyId === loan.ownerCompanyId)
-      return ownerMem?.effectiveRole === 'admin' || ownerMem?.effectiveRole === 'dev'
-    },
-    [companyCtx, isDev]
+    (loan: KsoLoanItem) =>
+      canApproveKsoLoanRule({
+        loan,
+        memberships: companyCtx?.memberships ?? [],
+        currentUsername: session?.username,
+      }),
+    [companyCtx, session?.username]
   )
 
   const canReturnKsoLoan = useCallback(
-    (loan: KsoLoanItem) => {
-      if (canApproveKsoLoan(loan)) return true
-      const borrowerMem = companyCtx?.memberships.find((m) => m.companyId === loan.borrowerCompanyId)
-      return borrowerMem?.effectiveRole === 'admin' || borrowerMem?.effectiveRole === 'dev'
-    },
-    [canApproveKsoLoan, companyCtx]
+    (loan: KsoLoanItem) =>
+      canReturnKsoLoanRule({
+        loan,
+        memberships: companyCtx?.memberships ?? [],
+        currentUsername: session?.username,
+      }),
+    [companyCtx, session?.username]
   )
 
   const loadData = useCallback(async () => {
     setRefreshing(true)
     setError('')
     try {
-      const [docs, elList, ksoRes] = await Promise.all([
-        sdk.archive.list({ companyId: activeCompanyId }),
+      const [rawDocs, elList, ksoRes] = await Promise.all([
+        sdk.archive.list(activeCompanyId ? { companyId: activeCompanyId } : {}),
         sdk.approval.listElevations().catch(() => []),
         canManage ? sdk.approval.listKsoLoans().catch(() => ({ loans: [] })) : Promise.resolve({ loans: [] }),
       ])
+      const docs = filterDocsForActiveCompany(rawDocs, activeCompanyId)
 
       const flat: FlattenedArchiveReq[] = []
       for (const d of docs) {

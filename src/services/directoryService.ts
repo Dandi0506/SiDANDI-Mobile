@@ -52,6 +52,7 @@ export function createDirectoryService(client: SiDandiApiClient) {
         ...(employee.placeholders ?? {}),
         whatsapp: cleaned,
         no_wa: cleaned,
+        ...(cleaned ? {} : { no_hp: '', telepon: '' }),
         whatsapp_roles: cleaned ? rolesStr : '',
       }
       const data = await client.requestJson<{ ok: boolean; employee?: EmployeeItem }>(

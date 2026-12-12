@@ -37,12 +37,15 @@ async function safeDelete(key: string): Promise<void> {
   }
 }
 
+import type { SessionScope } from '../api/types.ts'
+
 export interface StoredSession {
   token: string
   username: string
   role: 'dev' | 'admin' | 'user'
   namaLengkap: string
   requires2faSetup: boolean
+  scope?: SessionScope
 }
 
 export const secureStorage = {
@@ -58,6 +61,7 @@ export const secureStorage = {
           role: parsed.role,
           namaLengkap: parsed.namaLengkap || '',
           requires2faSetup: Boolean(parsed.requires2faSetup),
+          scope: parsed.scope === '2fa_setup_only' || parsed.requires2faSetup ? '2fa_setup_only' : 'full',
         }
       }
       return null
@@ -74,6 +78,7 @@ export const secureStorage = {
 
   getCompanyId: () => safeGet(KEYS.companyId),
   saveCompanyId: (companyId: string) => safeSet(KEYS.companyId, companyId),
+  clearCompanyId: () => safeDelete(KEYS.companyId),
 
   getApiBaseUrl: () => safeGet(KEYS.apiBaseUrl),
   saveApiBaseUrl: (url: string) => safeSet(KEYS.apiBaseUrl, url.trim().replace(/\/+$/, '')),

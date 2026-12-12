@@ -3,12 +3,14 @@ import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } 
 import { useApp } from '../context/AppContext.tsx'
 import { BerandaSkeleton } from '../components/Skeleton.tsx'
 import type { ArchiveDocumentItem } from '../index.ts'
-import { formatDateTimeShort } from '../utils/fileActions.ts'
+import { canApproveKsoLoanRule } from '../services/approvalRules.ts'
+import { filterDocsForActiveCompany, formatDateTimeShort } from '../utils/fileActions.ts'
 
 export function BerandaScreen() {
   const {
     theme,
     sdk,
+    session,
     companyCtx,
     activeCompanyId,
     effectiveRole,
@@ -25,15 +27,25 @@ export function BerandaScreen() {
   const [myPendingReqs, setMyPendingReqs] = useState(0)
   const [error, setError] = useState('')
 
+  useEffect(() => {
+    setRecentDocs([])
+    setTotalDocs(0)
+    setPendingTotal(0)
+    setMyPendingReqs(0)
+    setPendingApprovalCount(0)
+    setError('')
+  }, [activeCompanyId, setPendingApprovalCount])
+
   const loadSummary = useCallback(async () => {
     setRefreshing(true)
     setError('')
     try {
-      const [docs, elevations, kso] = await Promise.all([
-        sdk.archive.list({ companyId: activeCompanyId }),
+      const [rawDocs, elevations, kso] = await Promise.all([
+        sdk.archive.list(activeCompanyId ? { companyId: activeCompanyId } : {}),
         sdk.approval.listElevations().catch(() => []),
         canManage ? sdk.approval.listKsoLoans().catch(() => ({ loans: [] })) : Promise.resolve({ loans: [] }),
       ])
+      const docs = filterDocsForActiveCompany(rawDocs, activeCompanyId)
 
       setTotalDocs(docs.length)
       setRecentDocs(docs.slice(0, 5))
@@ -45,12 +57,15 @@ export function BerandaScreen() {
       const pendingMyArchive = docs.filter((d) => d.myRequest?.status === 'pending').length
       const pendingJit = isDev ? elevations.filter((e) => e.status === 'pending').length : 0
       const pendingKso = canManage
-        ? kso.loans.filter((l) => {
-            if (l.status !== 'pending') return false
-            if (isDev) return true
-            const ownerMem = companyCtx?.memberships.find((m) => m.companyId === l.ownerCompanyId)
-            return ownerMem?.effectiveRole === 'admin' || ownerMem?.effectiveRole === 'dev'
-          }).length
+        ? kso.loans.filter(
+            (l) =>
+              l.status === 'pending' &&
+              canApproveKsoLoanRule({
+                loan: l,
+                memberships: companyCtx?.memberships ?? [],
+                currentUsername: session?.username,
+              })
+          ).length
         : 0
 
       const inboxCount = pendingArchiveIncoming + pendingJit + pendingKso
@@ -62,7 +77,7 @@ export function BerandaScreen() {
     } finally {
       setRefreshing(false)
     }
-  }, [sdk, companyCtx, activeCompanyId, canManage, isDev, setPendingApprovalCount])
+  }, [sdk, session?.username, companyCtx, activeCompanyId, canManage, isDev, setPendingApprovalCount])
 
   useEffect(() => {
     void loadSummary()
@@ -94,7 +109,7 @@ export function BerandaScreen() {
       <View style={[styles.kpiStrip, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <TouchableOpacity onPress={() => setActiveTab('arsip')} style={styles.kpiCell}>
           <Text style={[styles.eyebrow, { color: theme.textMuted }]}>
-            ARSIP · {activeCompanyId.toUpperCase()}
+            ARSIP · {(activeCompanyId || '-').toUpperCase()}
           </Text>
           <Text style={[styles.kpiVal, { color: theme.text }]}>{totalDocs}</Text>
         </TouchableOpacity>

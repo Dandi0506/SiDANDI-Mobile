@@ -15,6 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons'
 import { useApp } from '../context/AppContext.tsx'
 import { ApiError } from '../index.ts'
+import { isDevRuntime, validateServerUrl } from '../config/env.ts'
 
 const LOGO_SIDANDI = require('../../assets/logo-sidandi.png')
 import { secureStorage } from '../storage/secureStorage.ts'
@@ -42,7 +43,9 @@ export function LoginScreen() {
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [cooldownSec, setCooldownSec] = useState(0)
   const [keyboardHeight, setKeyboardHeight] = useState(0)
+  const devMode = isDevRuntime()
   const passwordInputRef = useRef<ComponentRef<typeof TextInput> | null>(null)
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null)
 
@@ -63,9 +66,18 @@ export function LoginScreen() {
     }
   }, [])
 
+  useEffect(() => {
+    if (cooldownSec <= 0) return
+    const timer = setInterval(() => {
+      setCooldownSec((prev) => (prev > 1 ? prev - 1 : 0))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [cooldownSec])
+
   const isInsecureHttp = /^http:\/\//i.test(apiBaseUrl)
 
   async function handleSubmit() {
+    if (busy || cooldownSec > 0) return
     setError('')
     clearSessionNotice()
     if (!username.trim() || !password) {
@@ -97,13 +109,16 @@ export function LoginScreen() {
       }
 
       if (res.ok) {
+        const sessionScope =
+          res.scope === '2fa_setup_only' || res.requires2faSetup ? '2fa_setup_only' : 'full'
         await completeLogin(
           {
             token: res.token,
             username: res.username,
             role: res.role,
             namaLengkap: res.namaLengkap,
-            requires2faSetup: res.requires2faSetup,
+            requires2faSetup: sessionScope === '2fa_setup_only',
+            scope: sessionScope,
           },
           res.deviceToken
         )
@@ -113,6 +128,9 @@ export function LoginScreen() {
       setError('Respons login dari server tidak valid. Silakan coba lagi.')
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.status === 429) {
+          setCooldownSec(Math.max(1, err.retryAfterSec ?? 30))
+        }
         setError(err.message)
       } else {
         setError('Gagal terhubung ke server SiDANDI. Periksa koneksi atau alamat server.')
@@ -123,23 +141,28 @@ export function LoginScreen() {
   }
 
   async function handleSaveServerUrl() {
-    const clean = serverUrlDraft.trim().replace(/\/+$/, '')
-    if (!/^https?:\/\//i.test(clean)) {
-      setError('Alamat server harus diawali http:// atau https://')
+    const validated = validateServerUrl(serverUrlDraft)
+    if (!validated.ok) {
+      setError(validated.error)
       return
     }
-    await setApiBaseUrl(clean)
-    setShowServerConfig(false)
-    setConnStatus(null)
-    setError('')
+    try {
+      await setApiBaseUrl(validated.url)
+      setShowServerConfig(false)
+      setConnStatus(null)
+      setError('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Alamat server tidak valid.')
+    }
   }
 
   async function handleTestConnection() {
-    const clean = serverUrlDraft.trim().replace(/\/+$/, '')
-    if (!/^https?:\/\//i.test(clean)) {
-      setConnStatus({ ok: false, text: 'Alamat server harus diawali http:// atau https://' })
+    const validated = validateServerUrl(serverUrlDraft)
+    if (!validated.ok) {
+      setConnStatus({ ok: false, text: validated.error })
       return
     }
+    const clean = validated.url
     setTestingConn(true)
     setConnStatus(null)
     try {
@@ -313,63 +336,80 @@ export function LoginScreen() {
           )}
 
           {error ? <Text style={[styles.errText, { color: theme.danger }]}>{error}</Text> : null}
+          {cooldownSec > 0 ? (
+            <Text style={[styles.errText, { color: theme.warning }]}>
+              Terlalu banyak percobaan. Tunggu {cooldownSec} detik sebelum mencoba kembali.
+            </Text>
+          ) : null}
 
           <TouchableOpacity
-            disabled={busy}
+            disabled={busy || cooldownSec > 0}
             onPress={() => void handleSubmit()}
-            style={[styles.submitBtn, { backgroundColor: theme.primary, opacity: busy ? 0.7 : 1 }]}
+            style={[styles.submitBtn, { backgroundColor: theme.primary, opacity: busy || cooldownSec > 0 ? 0.65 : 1 }]}
           >
             <Text style={[styles.submitText, { color: theme.primaryText }]}>
-              {busy ? (needs2fa ? 'Memverifikasi...' : 'Sedang masuk...') : needs2fa ? 'Verifikasi & Masuk' : 'Masuk'}
+              {busy
+                ? needs2fa
+                  ? 'Memverifikasi...'
+                  : 'Sedang masuk...'
+                : cooldownSec > 0
+                  ? `Tunggu ${cooldownSec}d`
+                  : needs2fa
+                    ? 'Verifikasi & Masuk'
+                    : 'Masuk'}
             </Text>
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity onPress={() => setShowServerConfig((v) => !v)} style={styles.serverToggle}>
-          <Ionicons name="server-outline" size={14} color={theme.textMuted} />
-          <Text style={[styles.serverToggleText, { color: theme.textMuted }]}>
-            Alamat Server: {apiBaseUrl}
-          </Text>
-        </TouchableOpacity>
-
-        {showServerConfig && (
-          <View style={[styles.card, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, paddingTop: 14 }]}>
-            <Text style={[styles.label, { color: theme.textMuted }]}>Alamat Server SiDANDI</Text>
-            <TextInput
-              value={serverUrlDraft}
-              onChangeText={setServerUrlDraft}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="done"
-              onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120)}
-              onSubmitEditing={() => void handleSaveServerUrl()}
-              placeholder="https://sidandi.onrender.com"
-              placeholderTextColor={theme.textMuted}
-              style={[styles.input, { color: theme.text, borderBottomColor: theme.borderStrong }]}
-            />
-            {connStatus ? (
-              <Text style={[styles.errText, { color: connStatus.ok ? theme.success : theme.danger }]}>
-                {connStatus.text}
+        {devMode && (
+          <>
+            <TouchableOpacity onPress={() => setShowServerConfig((v) => !v)} style={styles.serverToggle}>
+              <Ionicons name="server-outline" size={14} color={theme.textMuted} />
+              <Text style={[styles.serverToggleText, { color: theme.textMuted }]}>
+                Alamat Server (Dev): {apiBaseUrl}
               </Text>
-            ) : null}
-            <View style={styles.serverBtnRow}>
-              <TouchableOpacity
-                disabled={testingConn}
-                onPress={() => void handleTestConnection()}
-                style={[styles.secondaryBtn, { flex: 1, borderColor: theme.primary, opacity: testingConn ? 0.7 : 1 }]}
-              >
-                <Text style={[styles.secondaryBtnText, { color: theme.primary }]}>
-                  {testingConn ? 'Menguji...' : 'Tes Koneksi'}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => void handleSaveServerUrl()}
-                style={[styles.secondaryBtn, { flex: 1, borderColor: theme.border }]}
-              >
-                <Text style={[styles.secondaryBtnText, { color: theme.text }]}>Simpan</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+            </TouchableOpacity>
+
+            {showServerConfig && (
+              <View style={[styles.card, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, paddingTop: 14 }]}>
+                <Text style={[styles.label, { color: theme.textMuted }]}>Alamat Server SiDANDI</Text>
+                <TextInput
+                  value={serverUrlDraft}
+                  onChangeText={setServerUrlDraft}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120)}
+                  onSubmitEditing={() => void handleSaveServerUrl()}
+                  placeholder="https://sidandi.onrender.com"
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.input, { color: theme.text, borderBottomColor: theme.borderStrong }]}
+                />
+                {connStatus ? (
+                  <Text style={[styles.errText, { color: connStatus.ok ? theme.success : theme.danger }]}>
+                    {connStatus.text}
+                  </Text>
+                ) : null}
+                <View style={styles.serverBtnRow}>
+                  <TouchableOpacity
+                    disabled={testingConn}
+                    onPress={() => void handleTestConnection()}
+                    style={[styles.secondaryBtn, { flex: 1, borderColor: theme.primary, opacity: testingConn ? 0.7 : 1 }]}
+                  >
+                    <Text style={[styles.secondaryBtnText, { color: theme.primary }]}>
+                      {testingConn ? 'Menguji...' : 'Tes Koneksi'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => void handleSaveServerUrl()}
+                    style={[styles.secondaryBtn, { flex: 1, borderColor: theme.border }]}
+                  >
+                    <Text style={[styles.secondaryBtnText, { color: theme.text }]}>Simpan</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+          </>
         )}
       </ScrollView>
     </KeyboardAvoidingView>
