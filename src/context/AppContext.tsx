@@ -310,7 +310,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setActiveTab('beranda')
     await secureStorage.saveSession(stored)
     if (deviceToken) {
-      await secureStorage.saveDeviceToken(deviceToken)
+      await secureStorage.saveDeviceToken(deviceToken, stored.username)
     }
   }, [])
 

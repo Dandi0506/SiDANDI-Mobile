@@ -91,7 +91,7 @@ export function LoginScreen() {
 
     setBusy(true)
     try {
-      const savedDeviceToken = await secureStorage.getDeviceToken()
+      const savedDeviceToken = await secureStorage.getDeviceToken(username.trim())
       const res = await sdk.auth.login({
         username: username.trim(),
         password,

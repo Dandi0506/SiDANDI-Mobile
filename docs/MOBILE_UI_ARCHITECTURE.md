@@ -1,6 +1,8 @@
-# MOBILE UI ARCHITECTURE & DEVELOPMENT PLAN — SiDANDI Mobile
+# MOBILE UI ARCHITECTURE & DEVELOPMENT PLAN — SiDANDI Monitor (`SiDANDI-Mobile`)
 
-> Dokumen hidup (living document) untuk mencatat arah pengembangan, struktur UI, arsitektur navigasi, dan integrasi **SiDANDI Mobile** yang menjadikan repository **SiDANDI Web** sebagai referensi kontrak API.
+> Dokumen hidup (living document) untuk mencatat arah pengembangan, struktur UI, arsitektur navigasi, dan integrasi **SiDANDI Monitor** (repositori `SiDANDI-Mobile`) yang terintegrasi dengan kontrak API backend **SiDANDI**.
+>
+> **Status Audit Enterprise (Gate AUDIT-2, AUDIT-5, AUDIT-6 PASS):** Kontrak 2FA (`Setup2faScreen` + `scope=2fa_setup_only`), tenant isolation (`activeCompanyId = null` default + per-tenant cache wipe), streaming download + `ETag`, `ApiError.code` + `429 Retry-After`, `FlatList` arsip, target sentuh >= `44dp`, kontras WCAG AA, serta isolasi `deviceToken` per-username telah aktif dan terverifikasi.
 
 ---
 

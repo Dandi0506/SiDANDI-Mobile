@@ -53,7 +53,7 @@ File ini berisi aturan kerja, standar desain, prinsip arsitektur, dan status pro
 - **SiDANDI Web (`Dandi0506/SiDANDI`):**
   - UI/UX, De-boxify, Input Hybrid, Logo-Mark resmi, Toggle Tema di Profil, Panel TTD minimalis, Fix Logout Hash, Skeleton & Post-Login: **Selesai**.
   - **Developer Console Fase 0 (Fondasi, Guard, Migrasi `db/006_dev_console.sql`, Append-Only Trigger)** & **Fase 1 (Overview, System Health, 8-Point Self-Diagnostics, Deployment History, Audit Viewer, 41/41 tests PASS)**: **Selesai — menunggu review pengguna sebelum melanjutkan ke Fase 2 (Observability)**.
-  - Referensi lengkap: lihat `docs/DEVELOPER_CONSOLE_BLUEPRINT.md`.
-- **SiDANDI Mobile (`Dandi0506/SiDANDI-Mobile`):**
-  - Expo SDK 58 (`58.1.0`), React 19.3, React Native 0.88.1, TypeScript ~6.0.3, 10/10 unit tests PASS.
-  - Redesign Open-Canvas, Sinkronisasi 2FA Profil, `SortBar` bottom sheet, *card* Arsip & Direktori, *empty state* Persetujuan, Post-Login Mobile, dan Logo-Mark resmi: **Selesai**.
+- **SiDANDI Monitor (`Dandi0506/SiDANDI-Mobile`):**
+  - Expo SDK 58 (`58.1.0`), React 19.3, React Native 0.88.1, TypeScript ~6.0.3, 17/17 unit tests PASS.
+  - Gate AUDIT-2, AUDIT-5, dan AUDIT-6 (2FA Setup Gate, tenant isolation, streaming download + ETag, `FlatList`, WCAG AA, per-username `deviceToken`, orphan cleanup): **Selesai**.
+  - Referensi arsitektur: lihat `docs/MOBILE_UI_ARCHITECTURE.md`.

@@ -149,7 +149,7 @@ export function ProfilScreen() {
   async function handleRevokeAllDevices() {
     try {
       await sdk.profile.revokeTrustedDevices()
-      await secureStorage.clearDeviceToken()
+      await secureStorage.clearDeviceToken(session?.username)
       Alert.alert('Berhasil', 'Seluruh perangkat terpercaya telah dicabut.')
       void loadData()
     } catch (err) {
@@ -241,7 +241,7 @@ export function ProfilScreen() {
     setBusy2fa(true)
     try {
       await sdk.profile.disable2fa(disablePassword)
-      await secureStorage.clearDeviceToken()
+      await secureStorage.clearDeviceToken(session?.username)
       setTwoFaModalMode(null)
       setDisablePassword('')
       await clearLocalSessionWithNotice(
@@ -536,10 +536,23 @@ export function ProfilScreen() {
         visible={twoFaModalMode !== null}
         transparent
         animationType="slide"
-        onRequestClose={() => setTwoFaModalMode(null)}
+        onRequestClose={() => {
+          setTwoFaModalMode(null)
+          setSetupSecret('')
+          setVerifyCode('')
+          setDisablePassword('')
+        }}
       >
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <Pressable style={styles.backdrop} onPress={() => setTwoFaModalMode(null)}>
+          <Pressable
+            style={styles.backdrop}
+            onPress={() => {
+              setTwoFaModalMode(null)
+              setSetupSecret('')
+              setVerifyCode('')
+              setDisablePassword('')
+            }}
+          >
             <Pressable
               onPress={() => {}}
               style={[styles.sheet, { backgroundColor: theme.card, borderColor: theme.border }]}

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
+  FlatList,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -293,64 +294,72 @@ export function ArsipScreen() {
         <SortBar options={ARCHIVE_SORT_OPTIONS} value={sortBy} onChange={setSortBy} />
       </View>
 
-      <ScrollView
+      <FlatList
+        data={refreshing && items.length === 0 ? [] : sortedItems}
+        keyExtractor={(doc) => doc.id}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void loadArchive()} />}
-      >
-        {error ? <Text style={{ color: theme.danger, fontSize: 12.5 }}>{error}</Text> : null}
-        {refreshing ? (
-          <CardListSkeleton count={5} variant="arsip" />
-        ) : sortedItems.length === 0 ? (
-          <Text style={[styles.empty, { color: theme.textMuted }]}>
-            Tidak ada dokumen arsip yang sesuai pencarian atau filter.
-          </Text>
-        ) : (
-          sortedItems.map((doc) => (
-            <TouchableOpacity
-              key={doc.id}
-              activeOpacity={0.78}
-              onPress={() => {
-                setRequestNote('')
-                setSelectedDoc(doc)
-              }}
-              style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
-            >
-              <View style={styles.rowBetween}>
-                <Text style={[styles.docTitle, { color: theme.text }]} numberOfLines={2}>
-                  {doc.title}
-                </Text>
-                <View style={[styles.badge, { backgroundColor: theme.surfaceAlt }]}>
-                  <Text style={[styles.badgeText, { color: theme.textMuted }]}>{doc.docType}</Text>
-                </View>
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        refreshControl={
+          <RefreshControl refreshing={refreshing && items.length > 0} onRefresh={() => void loadArchive()} />
+        }
+        ListHeaderComponent={
+          error ? <Text style={{ color: theme.danger, fontSize: 12.5 }}>{error}</Text> : undefined
+        }
+        ListEmptyComponent={
+          refreshing ? (
+            <CardListSkeleton count={5} variant="arsip" />
+          ) : (
+            <Text style={[styles.empty, { color: theme.textMuted }]}>
+              Tidak ada dokumen arsip yang sesuai pencarian atau filter.
+            </Text>
+          )
+        }
+        renderItem={({ item: doc }) => (
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={() => {
+              setRequestNote('')
+              setSelectedDoc(doc)
+            }}
+            style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
+          >
+            <View style={styles.rowBetween}>
+              <Text style={[styles.docTitle, { color: theme.text }]} numberOfLines={2}>
+                {doc.title}
+              </Text>
+              <View style={[styles.badge, { backgroundColor: theme.surfaceAlt }]}>
+                <Text style={[styles.badgeText, { color: theme.textMuted }]}>{doc.docType}</Text>
               </View>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.meta, { color: theme.textMuted }]}>
-                  @{doc.authorUsername} · {formatBytes(doc.fileSize)}
-                </Text>
-                <View
+            </View>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.meta, { color: theme.textMuted }]}>
+                @{doc.authorUsername} · {formatBytes(doc.fileSize)}
+              </Text>
+              <View
+                style={[
+                  styles.statusPill,
+                  { backgroundColor: doc.canDownload ? theme.successSoft : theme.warningSoft },
+                ]}
+              >
+                <Text
                   style={[
-                    styles.statusPill,
-                    { backgroundColor: doc.canDownload ? theme.successSoft : theme.warningSoft },
+                    styles.statusText,
+                    { color: doc.canDownload ? theme.success : theme.warning },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.statusText,
-                      { color: doc.canDownload ? theme.success : theme.warning },
-                    ]}
-                  >
-                    {doc.canDownload
-                      ? 'Akses Penuh'
-                      : doc.myRequest?.status === 'pending'
-                        ? 'Menunggu Persetujuan'
-                        : 'Perlu Izin Akses'}
-                  </Text>
-                </View>
+                  {doc.canDownload
+                    ? 'Akses Penuh'
+                    : doc.myRequest?.status === 'pending'
+                      ? 'Menunggu Persetujuan'
+                      : 'Perlu Izin Akses'}
+                </Text>
               </View>
-            </TouchableOpacity>
-          ))
+            </View>
+          </TouchableOpacity>
         )}
-      </ScrollView>
+      />
 
       <Modal
         visible={Boolean(selectedDoc)}

@@ -72,9 +72,65 @@ export const secureStorage = {
   saveSession: (s: StoredSession) => safeSet(KEYS.session, JSON.stringify(s)),
   clearSession: () => safeDelete(KEYS.session),
 
-  getDeviceToken: () => safeGet(KEYS.deviceToken),
-  saveDeviceToken: (token: string) => safeSet(KEYS.deviceToken, token),
-  clearDeviceToken: () => safeDelete(KEYS.deviceToken),
+  // MED-MON-02: deviceToken diisolasi per username (bukan global lintas akun)
+  async getDeviceToken(username?: string): Promise<string | null> {
+    const cleanUser = String(username || '').trim().toLowerCase()
+    if (!cleanUser) return null
+    const raw = await safeGet(KEYS.deviceToken)
+    if (!raw) return null
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown>
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const val = parsed[cleanUser]
+        return typeof val === 'string' && val.length > 0 ? val : null
+      }
+      return null
+    } catch {
+      return null
+    }
+  },
+  async saveDeviceToken(token: string, username?: string): Promise<void> {
+    const cleanUser = String(username || '').trim().toLowerCase()
+    if (!cleanUser || !token.trim()) return
+    let map: Record<string, string> = {}
+    const raw = await safeGet(KEYS.deviceToken)
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Record<string, unknown>
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          for (const [k, v] of Object.entries(parsed)) {
+            if (typeof v === 'string' && v.length > 0) map[k] = v
+          }
+        }
+      } catch {
+        map = {}
+      }
+    }
+    map[cleanUser] = token.trim()
+    await safeSet(KEYS.deviceToken, JSON.stringify(map))
+  },
+  async clearDeviceToken(username?: string): Promise<void> {
+    const cleanUser = String(username || '').trim().toLowerCase()
+    if (!cleanUser) {
+      await safeDelete(KEYS.deviceToken)
+      return
+    }
+    const raw = await safeGet(KEYS.deviceToken)
+    if (!raw) return
+    try {
+      const parsed = JSON.parse(raw) as Record<string, string>
+      if (parsed && typeof parsed === 'object' && cleanUser in parsed) {
+        delete parsed[cleanUser]
+        if (Object.keys(parsed).length === 0) {
+          await safeDelete(KEYS.deviceToken)
+        } else {
+          await safeSet(KEYS.deviceToken, JSON.stringify(parsed))
+        }
+      }
+    } catch {
+      await safeDelete(KEYS.deviceToken)
+    }
+  },
 
   getCompanyId: () => safeGet(KEYS.companyId),
   saveCompanyId: (companyId: string) => safeSet(KEYS.companyId, companyId),
